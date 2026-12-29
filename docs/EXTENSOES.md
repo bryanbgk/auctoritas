@@ -15,8 +15,8 @@ nuvem (Firebase) vem depois, sem mudar esta API.
 
 **Extensões** adicionam funções sem mexer no núcleo: elas reagem a eventos,
 guardam dados próprios em cada tarefa e colocam elementos na interface por
-**pontos de contribuição** (selos no card, seções no editor, ações e painéis
-nas configurações). O usuário liga e desliga cada uma em
+**pontos de contribuição**: selos no card, seções no editor, ações, painéis nas
+configurações e telas inteiras (como o quadro Kanban). O usuário liga e desliga cada uma em
 **Configurações → Extensões**.
 
 > **Estado atual (v1):** as extensões são **internas**, ou seja, compiladas
@@ -62,6 +62,10 @@ export default defineExtension({
 **Importe somente de `../api`** (e de `react`, se tiver interface). Não
 importe nada de `src/core`, `src/data`, `src/ui` etc.: são detalhes internos
 que podem mudar.
+
+Uma extensão maior pode virar uma pasta, `src/extensions/builtin/<id>/`, com
+`index.tsx` exportando a extensão e outros arquivos dela. Dentro da pasta,
+importe a API com `../../api`. Exemplo: `builtin/kanban/`.
 
 ---
 
@@ -117,6 +121,14 @@ Os dados que você grava são validados. Valores inválidos rejeitam a Promise
 com um `ValidationError`: título vazio, data fora do formato, horário sem
 data (ele é limpo), cor inexistente ou `ext` maior que 20 KB.
 
+### Estado compartilhado entre componentes
+
+Os componentes recebem só props, então, para compartilhar estado reativo
+(ex.: a configuração das colunas) entre a tela, o editor e as configurações,
+crie um *store* por `ctx`, carregado no `activate` e lido com
+`useSyncExternalStore`. Veja `BoardStore`/`useBoard` em
+`builtin/kanban/board.ts`.
+
 ### Eventos
 
 | Evento | Payload | Quando |
@@ -166,6 +178,8 @@ ctx.contribute.editorSection({ id: 'nota', title: 'Observação', component: Sec
 ```
 
 - `data` = `task.ext[manifest.id]` **do rascunho**.
+- `draft` = rascunho completo da tarefa, com título, data limite etc. ainda não
+  salvos. Use para pré-visualizações (ex.: "próxima data"). É somente leitura.
 - `setData(x)` altera o rascunho. O valor só é gravado quando o usuário toca
   em **Salvar**, e é descartado se ele fechar sem salvar. `undefined` remove.
 - `task` é `null` em tarefa nova (ainda sem id).
@@ -200,6 +214,37 @@ function Painel({ ctx }: SettingsSectionProps) {
 ctx.contribute.settingsSection({ id: 'painel', title: 'Minha extensão', component: Painel });
 ```
 
+### 5.5 `view({ id, title, emoji?, component })`: tela inteira
+
+Uma visualização alternativa à lista principal, como um quadro, um calendário
+ou um relatório. Quando existe pelo menos uma, aparece o seletor
+**Lista | <title>** no topo, e a escolha do usuário fica salva. Em telas largas
+(Fold aberto), a tela ocupa a largura toda e o editor abre como gaveta à
+direita.
+
+```tsx
+function MinhaTela({ ctx, tasks, openTask, createTask }: ViewProps) {
+  return (
+    <ul>
+      {tasks.map((t) => <li key={t.id} onClick={() => openTask(t.id)}>{t.title}</li>)}
+      <button className="btn" onClick={() => createTask({ ext: { 'minha-ext': { origem: 'tela' } } })}>Nova</button>
+    </ul>
+  );
+}
+ctx.contribute.view({ id: 'tela', title: 'Minha tela', component: MinhaTela });
+```
+
+- `tasks`: tarefas do usuário **pendentes e concluídas**, já filtradas pela
+  pesquisa e pela tag ativa, na ordenação escolhida. As abas
+  Pendentes/Concluídas somem nas telas de extensão.
+- `openTask(id)`: abre o editor.
+- `createTask(initial?)`: abre o editor de uma tarefa nova com dados iniciais,
+  inclusive `ext` (ex.: a coluna do Kanban onde o "+" foi tocado).
+- O componente recebe `ctx`, então pode alterar tarefas direto (ex.: mover um
+  card com `ctx.tasks.setData`).
+- Use `grid-template-columns: minmax(0, 1fr)` ou `min-width: 0` em
+  contêineres com rolagem horizontal, para não estourar a largura da tela.
+
 ---
 
 ## 6. Interface: classes CSS disponíveis
@@ -224,11 +269,22 @@ fixed`. Para áreas tocáveis, deixe no mínimo 44px.
 Ícones: o app usa `lucide-react` (pode importar). Para `CardBadge` e
 `TaskAction`, use `emoji`.
 
+**CSS próprio**: a extensão pode importar um arquivo `.css` dela (ex.:
+`import './kanban.css'`). Todas as classes desse arquivo devem começar com
+`.ext-<id>-` (ex.: `.ext-kanban-card`), para não afetar o resto do app. Use as
+variáveis CSS acima, e não estilize elementos soltos (`button`, `input`) nem
+classes do app.
+
+As classes de cor das tarefas (`c-red`, `c-blue`, …) definem `--card-bg`, e
+podem ser usadas para pintar um card com a cor da tarefa:
+`className={t.color ? `c-${t.color}` : ''}` com `background: var(--card-bg, var(--surface))`.
+
 ---
 
 ## 7. Regras (para funcionar hoje e nas extensões externas futuras)
 
-1. **Só importe de `../api` e `react`** (e `lucide-react`). Nada de `window.localStorage`,
+1. **Só importe de `../api`, `react`, `lucide-react` e dos arquivos da própria
+   extensão** (inclusive o `.css` dela). Nada de `window.localStorage`,
    `@capacitor/*` ou módulos internos: use `ctx.storage` e `ctx.tasks`.
 2. **Dados próprios só em `task.ext[manifest.id]`** (via `setData`) ou em
    `ctx.storage`. Não invente campos no núcleo.
@@ -284,6 +340,7 @@ it('funciona', async () => {
 | `src/extensions/builtin/prioridade.tsx` | `editorSection` + `cardBadge` + dados em `task.ext` |
 | `src/extensions/builtin/adiar.ts` | `taskAction` com `when` + `ctx.tasks.update` |
 | `src/extensions/builtin/estatisticas.tsx` | `events.on` + `ctx.storage` + `settingsSection` |
+| `src/extensions/builtin/kanban/` | extensão completa em pasta: `view` (quadro), `editorSection` usando `draft`, `settingsSection`, `cardBadge`, eventos com fila (evita processar duas vezes), estado reativo compartilhado entre componentes (`board.ts`), CSS próprio e criação de tarefas (recorrência) |
 
 ---
 
@@ -291,7 +348,7 @@ it('funciona', async () => {
 
 - [ ] `id` único, em minúsculas; `apiVersion: 1`; descrição em uma frase
 - [ ] registrada em `src/extensions/index.ts`
-- [ ] importa só de `../api`, `react` e `lucide-react`
+- [ ] importa só de `../api`, `react`, `lucide-react` e arquivos próprios; CSS com prefixo `.ext-<id>-`
 - [ ] `npm test` e `npm run build` passam; há teste em `test/`
 - [ ] funciona com a extensão desligada e religada (nada fica "pendurado")
 - [ ] adicionou uma entrada em `docs/HISTORICO.md`

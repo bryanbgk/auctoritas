@@ -31,10 +31,80 @@ mesmo commit. Registre o que foi pedido, as decisões e o motivo, o que mudou
 - [ ] Ícone do app e ícone pequeno das notificações (hoje usa o padrão).
 - [ ] iOS: `@capacitor/ios` + build num runner macOS; atenção às regras da
       App Store sobre código baixado (diretrizes 2.5.2 e 4.7).
-- [ ] Novos pontos de contribuição para extensões: modos de ordenação,
-      filtros e telas próprias.
+- [ ] Novos pontos de contribuição para extensões: modos de ordenação e
+      filtros. Telas próprias já existem desde a 0.4.
+- [ ] Kanban: arrastar com o dedo no celular; recorrência em dias da semana
+      específicos (ex.: seg/qua/sex).
 - [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
       foi feito). Confirmar que o build do Actions passa após a 0.3.1.
+
+---
+
+## 0.4.0 — 2026-12-29 · Extensão "Kanban e recorrência" + telas de extensão
+
+**Solicitação** (extensão inicial, considerada muito importante e para uso futuro)
+- Visualizar as tarefas num quadro **Kanban**, com status (colunas) pelos
+  quais as tarefas passam.
+- Poder **alterar as colunas** do Kanban.
+- **Tarefas recorrentes** com intervalo configurável ("de quanto em quanto tempo").
+- A próxima ocorrência é criada **só quando a anterior é concluída**, ou ao
+  entrar num status específico, também configurável.
+- A recorrência é contada a partir da **data limite** da tarefa anterior.
+- **Coluna inicial** configurável.
+- A nova tarefa traz **todos os recursos** da anterior, como uma cópia.
+
+**Decisões**
+- Novo ponto de contribuição **`view`** (tela inteira), adicionado sem quebrar
+  a API v1. Com uma tela registrada, aparece o seletor "Lista | Kanban", e a
+  escolha fica salva em `UserSettings.view`. Em telas largas, a tela ocupa a
+  largura toda e o editor vira gaveta à direita.
+- `EditorSectionProps` ganhou `draft` (rascunho somente leitura), para a seção
+  mostrar a próxima data com a data limite ainda não salva.
+- Uma extensão só (`kanban`), como pedido, numa pasta
+  `src/extensions/builtin/kanban/`.
+- Colunas padrão: A fazer, Fazendo e Concluído (até 12; renomear, reordenar,
+  excluir, adicionar). Configurações do quadro:
+  - **coluna inicial** (tarefas novas e as recorrentes geradas);
+  - **coluna das concluídas**: mover para ela conclui a tarefa, e concluir a
+    move para ela; reabrir volta para a coluna inicial. Pode ficar sem vínculo;
+  - **coluna-gatilho** opcional, que também gera a próxima ocorrência.
+- Status guardado em `task.ext.kanban.status`. Tarefas sem status, ou de
+  coluna excluída, aparecem na inicial (ou na de concluídas, se concluídas).
+- Recorrência em `task.ext.kanban.recurrence` = `{ every, unit
+  (dia/semana/mês/ano), skipPast, anchorDay, spawnedTaskId }`:
+  - próxima data = data limite anterior + intervalo, nunca a data de conclusão;
+  - mensal e anual guardam o dia original (31/jan → 28/fev → 31/mar);
+  - **`skipPast`** (padrão ligado): se a próxima data já passou (concluída com
+    muito atraso), avança no mesmo ritmo até a primeira data a partir de hoje.
+    Desligado, a data fica estritamente "anterior + intervalo";
+  - sem data limite, conta a partir do dia da conclusão;
+  - gera **uma única vez** por tarefa (`spawnedTaskId`): reabrir e concluir de
+    novo não duplica;
+  - a cópia leva título, tipo, descrição, itens (**desmarcados**), horário,
+    cor, tags, fixação, notificação e os dados de **todas as extensões**. Ela
+    também é recorrente e começa na coluna inicial.
+- Mover cards: setas ‹ ›, seletor de coluna (picker nativo no celular) e
+  arrastar e soltar no computador. O "+" de cada coluna cria a tarefa nela.
+- Eventos processados numa **fila única**, para não gerar duas ocorrências
+  quando conclusão e mudança de coluna chegam juntas.
+
+**Alterações**
+- API: `contribute.view`, `ViewProps`, `ViewContribution`,
+  `EditorSectionProps.draft` (`src/extensions/api.ts`, `ExtensionHost.ts`).
+- UI: seletor de visualização e host de telas em `TasksScreen.tsx`; editor
+  aceita dados iniciais (`initial`); CSS `.view-switch` e `.view-wide`;
+  correção de largura em `.settings-card`.
+- Extensão: `src/extensions/builtin/kanban/` (`index.tsx`, `board.ts`,
+  `recurrence.ts`, `KanbanView.tsx`, `KanbanSection.tsx`,
+  `ColumnsEditor.tsx`, `kanban.css`).
+- Testes: `test/kanban.test.ts` (total de 40 testes).
+- Docs: `docs/EXTENSOES.md` (seção 5.5 de telas, `draft`, CSS próprio,
+  estado compartilhado, exemplo Kanban).
+
+**Pendente**: testar no aparelho (arrastar no touch não existe; no celular, o
+movimento é pelas setas e pelo seletor). Ideias: limite de cards por coluna,
+cor por coluna, ver a série de uma tarefa recorrente, recorrência por dias da
+semana específicos.
 
 ---
 

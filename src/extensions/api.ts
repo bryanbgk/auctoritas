@@ -107,6 +107,11 @@ export interface CardBadge {
 export interface EditorSectionProps {
   /** Tarefa salva, ou null se for uma tarefa nova ainda não salva. */
   task: Task | null;
+  /**
+   * Rascunho atual do editor (com as alterações ainda não salvas: título,
+   * data limite etc.). Somente leitura; para alterar use setData.
+   */
+  draft: Task;
   /** Dados atuais desta extensão no RASCUNHO do editor. */
   data: unknown;
   /**
@@ -148,6 +153,28 @@ export interface TaskAction {
   run(task: Task): void | Promise<void>;
 }
 
+export interface ViewProps {
+  ctx: ExtensionContext;
+  /**
+   * Tarefas do usuário já filtradas pela pesquisa e pela tag ativa, na
+   * ordenação escolhida, incluindo as concluídas.
+   */
+  tasks: Task[];
+  /** Abre o editor da tarefa. */
+  openTask(id: string): void;
+  /** Abre o editor de uma tarefa nova (com dados iniciais opcionais, inclusive ext). */
+  createTask(initial?: Partial<NewTaskInput>): void;
+}
+
+export interface ViewContribution {
+  /** Único dentro da extensão. */
+  id: string;
+  /** Nome no seletor de visualização (ex.: "Kanban"). Curto. */
+  title: string;
+  emoji?: string;
+  component: ComponentType<ViewProps>;
+}
+
 export interface ExtensionContributions {
   /** Selos no rodapé do card. Chamada a cada renderização: mantenha leve e síncrona. */
   cardBadge(fn: (task: Task) => CardBadge | CardBadge[] | null | undefined): Unsubscribe;
@@ -157,6 +184,11 @@ export interface ExtensionContributions {
   settingsSection(section: SettingsSection): Unsubscribe;
   /** Botão de ação no editor de tarefas já salvas (área "Ações"). */
   taskAction(action: TaskAction): Unsubscribe;
+  /**
+   * Tela alternativa à lista principal (ex.: quadro Kanban, calendário).
+   * Aparece no seletor "Lista | …" no topo; a escolha fica salva.
+   */
+  view(view: ViewContribution): Unsubscribe;
 }
 
 /** Ajuda de tipagem para declarar uma extensão. */
