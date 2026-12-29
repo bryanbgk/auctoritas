@@ -597,6 +597,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 /* ---------- Configurações ---------- */
 .settings-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.9rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -675,4 +676,31 @@ input[role='switch']:checked::after { transform: translateX(20px); background: v
 @media (min-width: 1100px) {
   .tasks-layout { grid-template-columns: 3fr 2fr; }
   .card-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+}
+
+/* ---------- Telas de extensões (ex.: Kanban) ---------- */
+.view-switch { display: flex; margin-bottom: 0.6rem; }
+.view-switch button { flex: 1; justify-content: center; }
+.toolbar .view-switch { flex: 1; margin-bottom: 0; }
+.toolbar-spacer { flex: 1; }
+.view-host { min-width: 0; }
+
+@media (min-width: 600px) {
+  /* Tela de extensão usa a largura toda; o editor abre como gaveta à direita. */
+  .tasks-layout.view-wide { grid-template-columns: 1fr; }
+  .view-wide .list-pane { border-right: 0; }
+  .view-wide .panel-pane { display: none; }
+  .view-wide.panel-open .panel-pane {
+    display: block;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    width: min(520px, 62%);
+    z-index: 10;
+    overflow-y: auto;
+    box-shadow: -8px 0 30px rgb(15 23 42 / 22%);
+  }
+  .view-wide .view-switch { max-width: 420px; }
 }

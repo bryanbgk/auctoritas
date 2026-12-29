@@ -10,6 +10,7 @@ import {
   type ExtensionContext,
   type SettingsSection,
   type TaskAction,
+  type ViewContribution,
 } from './api';
 
 export interface Owned<T> {
@@ -22,6 +23,7 @@ export interface ContributionsSnapshot {
   editorSections: Owned<EditorSection>[];
   settingsSections: Owned<SettingsSection>[];
   taskActions: Owned<TaskAction>[];
+  views: Owned<ViewContribution>[];
 }
 
 export interface ExtensionInfo {
@@ -36,6 +38,7 @@ const EMPTY: ContributionsSnapshot = {
   editorSections: [],
   settingsSections: [],
   taskActions: [],
+  views: [],
 };
 
 /**
@@ -213,6 +216,7 @@ export class ExtensionHost {
         editorSection: (section) => contrib('editorSections', section),
         settingsSection: (section) => contrib('settingsSections', section),
         taskAction: (action) => contrib('taskActions', action),
+        view: (view) => contrib('views', view),
       },
     };
     return ctx;
@@ -223,6 +227,7 @@ export class ExtensionHost {
     editorSections: [],
     settingsSections: [],
     taskActions: [],
+    views: [],
   };
 
   private rebuild() {
@@ -233,6 +238,7 @@ export class ExtensionHost {
       editorSections: [...this.registry.editorSections].sort(byOrder),
       settingsSections: [...this.registry.settingsSections].sort(byOrder),
       taskActions: [...this.registry.taskActions],
+      views: [...this.registry.views],
     };
     this.changed();
   }

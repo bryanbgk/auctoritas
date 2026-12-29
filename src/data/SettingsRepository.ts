@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
     allDayTime: '09:00',
   },
   sort: 'smart',
+  view: 'list',
 };
 
 /** Configurações do usuário (por conta). Vão para a nuvem junto com as tarefas. */
@@ -34,6 +35,7 @@ export function normalizeSettings(raw: Partial<UserSettings> | null | undefined)
     },
     sort:
       raw?.sort && raw.sort in SORT_LABELS ? (raw.sort as SortMode) : DEFAULT_SETTINGS.sort,
+    view: typeof raw?.view === 'string' && raw.view.length < 130 ? raw.view : DEFAULT_SETTINGS.view,
   };
 }
 

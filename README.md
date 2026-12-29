@@ -3,7 +3,7 @@
 Plataforma mobile para tarefas do dia a dia, preparada para receber módulos
 (extensões). Feita com **Capacitor 9 + React 19 + TypeScript + Vite**.
 
-Versão atual (0.3): gerenciador de tarefas com login local e extensões.
+Versão atual (0.4): gerenciador de tarefas com login local e extensões.
 
 - Cadastro e login com e-mail e senha (por enquanto, só no aparelho)
 - Tarefas do tipo **nota** ou **lista** (itens marcáveis, estilo Google Keep)
@@ -17,7 +17,11 @@ Versão atual (0.3): gerenciador de tarefas com login local e extensões.
   editor em tela cheia no S24, no Fold fechado e em celulares comuns
 - Tema claro/escuro automático; botão "voltar" do Android fecha o editor
 - **Extensões** (v1, internas): ligue/desligue em Configurações → Extensões.
-  Já vêm Prioridade, Adiar prazo e Estatísticas
+  Já vêm:
+  - **Kanban e recorrência**: quadro com colunas configuráveis (coluna
+    inicial, de concluídas e gatilho) e tarefas recorrentes contadas pela data
+    limite, recriadas como cópia ao concluir
+  - Prioridade, Adiar prazo e Estatísticas
 
 ## Documentação
 
@@ -54,7 +58,7 @@ tamanhos do S24 (360×780) e do Fold 5 aberto (~840×700) e fechado (~344×880).
 1. Crie um repositório no GitHub e envie este projeto para a branch `main`.
 2. Configure a chave de assinatura (abaixo). Faça isso uma vez só.
 3. A cada merge na `main`, a aba **Actions** compila o APK e publica um **Release**
-   (`v0.3.<número>`), com o `.apk` anexado.
+   (`v0.4.<número>`), com o `.apk` anexado.
 4. No celular, instale o **Obtainium**, adicione a URL do repositório e ele
    avisa e instala cada versão nova.
 

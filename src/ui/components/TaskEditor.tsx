@@ -2,7 +2,7 @@ import { Copy, ListChecks, Pin, PinOff, StickyNote, Trash2, X } from 'lucide-rea
 import { useMemo, useState, type FormEvent } from 'react';
 import { effectiveOffset } from '../../core/deadline';
 import { newId } from '../../core/ids';
-import type { ChecklistItem, Task, TaskKind, UserSettings } from '../../core/types';
+import type { ChecklistItem, NewTaskInput, Task, TaskKind, UserSettings } from '../../core/types';
 import { migrateTask, TITLE_MAX, DESCRIPTION_MAX, ValidationError } from '../../data/TaskRepository';
 import { useServices } from '../App';
 import { ExtensionBoundary, useContributions } from '../extensions';
@@ -16,6 +16,8 @@ interface Props {
   /** null = nova tarefa */
   task: Task | null;
   newKind?: TaskKind;
+  /** Dados iniciais de uma tarefa nova (ex.: vindos de uma tela de extensão). */
+  initial?: Partial<NewTaskInput>;
   userId: string;
   settings: UserSettings;
   allTags: string[];
@@ -23,14 +25,21 @@ interface Props {
   onOpenTask: (id: string) => void;
 }
 
-export function TaskEditor({ task, newKind = 'note', userId, settings, allTags, onClose, onOpenTask }: Props) {
+export function TaskEditor({ task, newKind = 'note', initial, userId, settings, allTags, onClose, onOpenTask }: Props) {
   const { tasks: repo, notifications } = useServices();
   const { editorSections, taskActions } = useContributions();
   const isNew = task == null;
 
   // Rascunho: nada é salvo até tocar em "Salvar".
   const [draft, setDraft] = useState<Task>(() =>
-    task ? structuredClone(task) : { ...migrateTask({ id: 'draft', ownerId: userId }), kind: newKind },
+    task
+      ? structuredClone(task)
+      : {
+          ...migrateTask({ id: 'draft', ownerId: userId }),
+          kind: newKind,
+          ...Object.fromEntries(Object.entries(initial ?? {}).filter(([, v]) => v !== undefined)),
+          ext: structuredClone(initial?.ext ?? {}),
+        },
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -307,6 +316,7 @@ export function TaskEditor({ task, newKind = 'note', userId, settings, allTags, 
             <ExtensionBoundary extensionId={extensionId}>
               <item.component
                 task={task}
+                draft={draft}
                 data={draft.ext[extensionId]}
                 setData={(d) => setExtData(extensionId, d)}
               />
