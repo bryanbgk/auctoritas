@@ -1,40 +1,90 @@
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { ArrowUpDown, ListChecks, Plus, Search, Settings, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Task, User } from '../core/types';
+import type { SortMode, Task, TaskKind, User, UserSettings } from '../core/types';
+import { DEFAULT_SETTINGS } from '../data/SettingsRepository';
+import { SORT_LABELS, sortTasks } from '../data/TaskRepository';
 import { useServices } from './App';
+import { TaskCard } from './components/TaskCard';
 import { TaskEditor } from './components/TaskEditor';
-import { TaskItem } from './components/TaskItem';
+import { normalizeQuery, searchableText } from './format';
+import { SettingsScreen } from './SettingsScreen';
 
 type Filter = 'pending' | 'done';
-type Selection = { kind: 'none' } | { kind: 'new' } | { kind: 'edit'; id: string };
+type Selection =
+  | { kind: 'none' }
+  | { kind: 'new'; taskKind: TaskKind }
+  | { kind: 'edit'; id: string }
+  | { kind: 'settings' };
+
+const lower = (s: string) => s.toLocaleLowerCase('pt-BR');
 
 export function TasksScreen({ user }: { user: User }) {
-  const { auth, tasks: repo } = useServices();
+  const services = useServices();
+  const { tasks: repo, settings: settingsRepo, notifications } = services;
   const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [filter, setFilter] = useState<Filter>('pending');
+  const [query, setQuery] = useState('');
+  const [activeTag, setActiveTag] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
 
   useEffect(() => repo.subscribe(user.id, setTasks), [repo, user.id]);
+  useEffect(() => settingsRepo.subscribe(user.id, setSettings), [settingsRepo, user.id]);
 
-  const visible = useMemo(
-    () => (tasks ?? []).filter((t) => (filter === 'done' ? t.done : !t.done)),
-    [tasks, filter],
+  // Reprograma as notificações sempre que tarefas ou configurações mudam.
+  useEffect(() => {
+    if (tasks) notifications.sync(tasks, settings);
+  }, [tasks, settings, notifications]);
+
+  // Tocar numa notificação abre a tarefa.
+  useEffect(
+    () => notifications.onOpenTask((id) => setSelection({ kind: 'edit', id })),
+    [notifications],
   );
-  const pendingCount = tasks?.filter((t) => !t.done).length ?? 0;
-  const doneCount = (tasks?.length ?? 0) - pendingCount;
+
+  const allTags = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const t of tasks ?? []) for (const tag of t.tags) if (!map.has(lower(tag))) map.set(lower(tag), tag);
+    return [...map.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [tasks]);
+
+  // Se a tag filtrada sumiu de todas as tarefas, limpa o filtro.
+  useEffect(() => {
+    if (activeTag && !allTags.some((t) => lower(t) === lower(activeTag))) setActiveTag(null);
+  }, [allTags, activeTag]);
+
+  const q = normalizeQuery(query);
+  const { pinned, others, pendingCount, doneCount } = useMemo(() => {
+    const list = tasks ?? [];
+    const inTab = list.filter((t) => (filter === 'done' ? t.done : !t.done));
+    const filtered = inTab.filter(
+      (t) =>
+        (!activeTag || t.tags.some((tag) => lower(tag) === lower(activeTag))) &&
+        (!q || searchableText(t).includes(q)),
+    );
+    const sorted = sortTasks(filtered, settings.sort);
+    const pendingCount = list.filter((t) => !t.done).length;
+    return {
+      pinned: sorted.filter((t) => t.pinned),
+      others: sorted.filter((t) => !t.pinned),
+      pendingCount,
+      doneCount: list.length - pendingCount,
+    };
+  }, [tasks, filter, activeTag, q, settings.sort]);
 
   const selectedTask =
-    selection.kind === 'edit' ? tasks?.find((t) => t.id === selection.id) ?? null : null;
-  const editorOpen = selection.kind === 'new' || selectedTask != null;
+    selection.kind === 'edit' ? (tasks?.find((t) => t.id === selection.id) ?? null) : null;
+  const panelOpen = selection.kind === 'new' || selection.kind === 'settings' || selectedTask != null;
 
-  // Botão "voltar" do Android fecha o editor em vez de sair do app.
-  const editorOpenRef = useRef(editorOpen);
-  editorOpenRef.current = editorOpen;
+  // Botão "voltar" do Android fecha o painel em vez de sair do app.
+  const panelOpenRef = useRef(panelOpen);
+  panelOpenRef.current = panelOpen;
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const handle = CapApp.addListener('backButton', ({ canGoBack }) => {
-      if (editorOpenRef.current) setSelection({ kind: 'none' });
+      if (panelOpenRef.current) setSelection({ kind: 'none' });
       else if (!canGoBack) CapApp.minimizeApp();
     });
     return () => {
@@ -43,79 +93,171 @@ export function TasksScreen({ user }: { user: User }) {
   }, []);
 
   const close = () => setSelection({ kind: 'none' });
+  const setSort = (sort: SortMode) => settingsRepo.save(user.id, { ...settings, sort });
+
+  const toggleItem = (task: Task, itemId: string) =>
+    repo.update(task.id, {
+      items: task.items.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)),
+    });
+
+  const renderCards = (list: Task[]) => (
+    <ul className="card-grid">
+      {list.map((t) => (
+        <TaskCard
+          key={t.id}
+          task={t}
+          selected={selectedTask?.id === t.id}
+          activeTag={activeTag}
+          onOpen={() => setSelection({ kind: 'edit', id: t.id })}
+          onToggleDone={() => repo.update(t.id, { done: !t.done })}
+          onToggleItem={(itemId) => toggleItem(t, itemId)}
+          onTagClick={(tag) => setActiveTag((cur) => (cur && lower(cur) === lower(tag) ? null : tag))}
+        />
+      ))}
+    </ul>
+  );
+
+  const hasFilters = !!q || !!activeTag;
+  const nothing = tasks != null && pinned.length === 0 && others.length === 0;
 
   return (
-    <div className={`tasks-layout${editorOpen ? ' editor-open' : ''}`}>
+    <div className={`tasks-layout${panelOpen ? ' panel-open' : ''}`}>
       <section className="list-pane">
         <header className="topbar">
-          <div>
-            <h1 className="brand small">Auctoritas</h1>
-            <p className="muted tiny">Olá, {user.displayName}</p>
+          <div className="search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Pesquisar tarefas"
+              aria-label="Pesquisar tarefas"
+            />
+            {query && (
+              <button className="icon-btn small" aria-label="Limpar pesquisa" onClick={() => setQuery('')}>
+                <X size={16} />
+              </button>
+            )}
           </div>
-          <button className="btn ghost" onClick={() => auth.signOut()}>
-            Sair
+          <button
+            className="icon-btn"
+            aria-label="Configurações"
+            onClick={() => setSelection({ kind: 'settings' })}
+          >
+            <Settings size={22} />
           </button>
         </header>
 
-        <div className="tabs" role="tablist">
-          <button
-            role="tab"
-            aria-selected={filter === 'pending'}
-            className={filter === 'pending' ? 'active' : ''}
-            onClick={() => setFilter('pending')}
-          >
-            Pendentes <span className="count">{pendingCount}</span>
-          </button>
-          <button
-            role="tab"
-            aria-selected={filter === 'done'}
-            className={filter === 'done' ? 'active' : ''}
-            onClick={() => setFilter('done')}
-          >
-            Concluídas <span className="count">{doneCount}</span>
-          </button>
+        <div className="toolbar">
+          <div className="tabs" role="tablist">
+            <button
+              role="tab"
+              aria-selected={filter === 'pending'}
+              className={filter === 'pending' ? 'active' : ''}
+              onClick={() => setFilter('pending')}
+            >
+              Pendentes <span className="count">{pendingCount}</span>
+            </button>
+            <button
+              role="tab"
+              aria-selected={filter === 'done'}
+              className={filter === 'done' ? 'active' : ''}
+              onClick={() => setFilter('done')}
+            >
+              Concluídas <span className="count">{doneCount}</span>
+            </button>
+          </div>
+          <label className="sort" title="Ordenar">
+            <ArrowUpDown size={16} aria-hidden="true" />
+            <select
+              value={settings.sort}
+              aria-label="Ordenar por"
+              onChange={(e) => setSort(e.target.value as SortMode)}
+            >
+              {(Object.keys(SORT_LABELS) as SortMode[]).map((m) => (
+                <option key={m} value={m}>
+                  {SORT_LABELS[m]}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        {tasks == null ? null : visible.length === 0 ? (
+        {allTags.length > 0 && (
+          <div className="tag-filter" role="toolbar" aria-label="Filtrar por tag">
+            <button className={`chip tag${!activeTag ? ' active' : ''}`} onClick={() => setActiveTag(null)}>
+              Todas
+            </button>
+            {allTags.map((tag) => (
+              <button
+                key={tag}
+                className={`chip tag${activeTag && lower(activeTag) === lower(tag) ? ' active' : ''}`}
+                aria-pressed={!!activeTag && lower(activeTag) === lower(tag)}
+                onClick={() => setActiveTag((cur) => (cur && lower(cur) === lower(tag) ? null : tag))}
+              >
+                #{tag}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {nothing ? (
           <div className="empty">
-            {filter === 'pending' ? (
+            {hasFilters ? (
+              <p className="muted">Nenhuma tarefa encontrada com esse filtro.</p>
+            ) : filter === 'pending' ? (
               <>
-                <p>Nenhuma tarefa pendente.</p>
-                <p className="muted">Toque em “Nova tarefa” para começar.</p>
+                <p>Tudo em dia por aqui.</p>
+                <p className="muted">Crie uma tarefa ou uma lista com os botões abaixo.</p>
               </>
             ) : (
               <p className="muted">Nada concluído ainda.</p>
             )}
           </div>
         ) : (
-          <ul className="task-list">
-            {visible.map((t) => (
-              <TaskItem
-                key={t.id}
-                task={t}
-                selected={selectedTask?.id === t.id}
-                onOpen={() => setSelection({ kind: 'edit', id: t.id })}
-                onToggle={() => repo.update(t.id, { done: !t.done })}
-              />
-            ))}
-          </ul>
+          <>
+            {pinned.length > 0 && (
+              <>
+                <h2 className="section-label">Fixadas</h2>
+                {renderCards(pinned)}
+                {others.length > 0 && <h2 className="section-label">Outras</h2>}
+              </>
+            )}
+            {renderCards(others)}
+          </>
         )}
 
-        <button className="fab" onClick={() => setSelection({ kind: 'new' })}>
-          <span aria-hidden="true">＋</span> Nova tarefa
-        </button>
+        <div className="fab-group">
+          <button
+            className="fab secondary"
+            aria-label="Nova lista"
+            title="Nova lista"
+            onClick={() => setSelection({ kind: 'new', taskKind: 'checklist' })}
+          >
+            <ListChecks size={22} />
+          </button>
+          <button className="fab" onClick={() => setSelection({ kind: 'new', taskKind: 'note' })}>
+            <Plus size={20} strokeWidth={3} aria-hidden="true" /> Nova tarefa
+          </button>
+        </div>
       </section>
 
-      <section className="editor-pane" aria-hidden={!editorOpen ? true : undefined}>
-        {editorOpen ? (
+      <section className="panel-pane" aria-hidden={!panelOpen ? true : undefined}>
+        {selection.kind === 'settings' ? (
+          <SettingsScreen user={user} settings={settings} onClose={close} />
+        ) : panelOpen ? (
           <TaskEditor
-            key={selectedTask?.id ?? 'new'}
+            key={selectedTask?.id ?? `new-${selection.kind === 'new' ? selection.taskKind : ''}`}
             task={selectedTask}
+            newKind={selection.kind === 'new' ? selection.taskKind : 'note'}
             userId={user.id}
+            settings={settings}
+            allTags={allTags}
             onClose={close}
+            onOpenTask={(id) => setSelection({ kind: 'edit', id })}
           />
         ) : (
-          <div className="editor-placeholder muted">Selecione uma tarefa ou crie uma nova.</div>
+          <div className="panel-placeholder muted">Selecione uma tarefa ou crie uma nova.</div>
         )}
       </section>
     </div>

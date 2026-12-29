@@ -15,7 +15,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // O GitHub Actions passa -PversionCode=<número da build>; localmente fica 1.
         versionCode((project.findProperty('versionCode') ?: '1') as Integer)
-        versionName "0.1.${project.findProperty('versionCode') ?: '1'}"
+        versionName((project.findProperty('versionName') ?: '0.0.1') as String)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

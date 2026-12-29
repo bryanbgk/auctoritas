@@ -22,14 +22,35 @@ local pela nuvem é mudar `src/app/services.ts`, sem tocar nas telas.
 | `id` | UUID gerado no aparelho | funciona offline, não colide entre aparelhos |
 | `ownerId` | id do usuário | quem criou |
 | `memberIds` | lista de ids | compartilhamento futuro (já inclui o dono) |
+| `kind` | `'note'` ou `'checklist'` | nota com descrição ou lista marcável |
 | `title`, `description` | texto | |
+| `items` | `{id, text, done}[]` | itens da lista |
 | `dueDate` | `'YYYY-MM-DD'` ou null | data limite, sem fuso (evita "pular um dia") |
+| `dueTime` | `'HH:mm'` ou null | horário limite opcional (só com data) |
 | `done` | booleano | concluída |
+| `pinned` | booleano | fixada no topo |
+| `color` | nome da cor ou null | destaque visual |
+| `tags` | texto[] | filtros; comparadas sem diferenciar maiúsculas |
+| `notification` | `default` / `custom` (minutos) / `off` | aviso de prazo; `default` segue a configuração geral |
 | `createdAt` | ISO UTC | data de criação (só aparece no detalhe) |
 | `updatedAt` | ISO UTC | resolver conflitos na sincronização |
 | `deletedAt` | ISO UTC ou null | exclusão lógica, para propagar entre aparelhos |
 | `ext` | objeto | dados dos módulos, um campo por id de módulo |
-| `schemaVersion` | número | migrações futuras |
+| `schemaVersion` | número | versão do formato (atual: 2); registros antigos são migrados ao ler |
+
+## Configurações do usuário
+
+`UserSettings` (por conta): notificações (ligadas, antecedência padrão,
+horário que conta como prazo para tarefas sem horário) e ordenação escolhida.
+Ficam em `SettingsRepository`; na nuvem, num documento `/users/{uid}`.
+
+## Notificações de prazo
+
+`src/notifications/NotificationScheduler.ts` usa o plugin Local Notifications:
+os avisos são agendados no próprio aparelho, sem servidor. A cada mudança em
+tarefas ou configurações, cancela os pendentes e reagenda os próximos (até 60,
+limite do iOS). Disparo = prazo − antecedência; sem horário, o prazo é o dia
+limite no horário configurado (padrão 09:00). Tocar no aviso abre a tarefa.
 
 ## Nuvem: decisão recomendada
 

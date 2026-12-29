@@ -9,10 +9,11 @@ import {
 } from '../../core/types';
 import { readJson, writeJson, type KeyValueStore } from '../storage';
 import {
-  normalizeDescription,
-  normalizeDueDate,
+  migrateTask,
+  normalizePatch,
   normalizeTitle,
   sortTasks,
+  TITLE_MAX,
   type TaskRepository,
 } from '../TaskRepository';
 
@@ -36,7 +37,10 @@ export class LocalTaskRepository implements TaskRepository {
   ) {}
 
   private async all(): Promise<Task[]> {
-    if (!this.cache) this.cache = await readJson<Task[]>(this.store, KEY, []);
+    if (!this.cache) {
+      const raw = await readJson<Task[]>(this.store, KEY, []);
+      this.cache = raw.map(migrateTask);
+    }
     return this.cache;
   }
 
@@ -69,53 +73,64 @@ export class LocalTaskRepository implements TaskRepository {
 
   async get(id: string): Promise<Task | null> {
     const task = (await this.all()).find((t) => t.id === id);
-    return task && task.deletedAt == null ? { ...task } : null;
+    return task && task.deletedAt == null ? structuredClone(task) : null;
   }
 
   async create(userId: string, input: NewTaskInput): Promise<Task> {
+    const clean = normalizePatch({ ...input, title: normalizeTitle(input.title) });
     const now = nowIso();
     const task: Task = {
-      id: newId(),
-      ownerId: userId,
-      memberIds: [userId],
-      title: normalizeTitle(input.title),
-      description: normalizeDescription(input.description),
-      dueDate: normalizeDueDate(input.dueDate),
+      ...migrateTask({ id: newId(), ownerId: userId }),
+      ...clean,
       done: false,
+      memberIds: [userId],
       createdAt: now,
       updatedAt: now,
-      deletedAt: null,
-      ext: {},
       schemaVersion: TASK_SCHEMA_VERSION,
     };
     return this.mutate((tasks) => {
       tasks.push(task);
-      this.events?.emit('task.created', { task: { ...task } });
-      return { ...task };
+      this.events?.emit('task.created', { task: structuredClone(task) });
+      return structuredClone(task);
     });
   }
 
   async update(id: string, patch: TaskPatch): Promise<Task> {
-    // Valida antes de entrar na fila, para o erro chegar direto na tela.
-    const clean: TaskPatch = {};
-    if (patch.title !== undefined) clean.title = normalizeTitle(patch.title);
-    if (patch.description !== undefined)
-      clean.description = normalizeDescription(patch.description);
-    if (patch.dueDate !== undefined)
-      clean.dueDate = normalizeDueDate(patch.dueDate);
-    if (patch.done !== undefined) clean.done = patch.done;
-
     return this.mutate((tasks) => {
       const i = tasks.findIndex((t) => t.id === id && t.deletedAt == null);
       if (i < 0) throw new Error('Tarefa não encontrada.');
       const previous = tasks[i];
+      const clean = normalizePatch(patch, previous);
       const updated: Task = { ...previous, ...clean, updatedAt: nowIso() };
       tasks[i] = updated;
       this.events?.emit('task.updated', {
-        task: { ...updated },
-        previous: { ...previous },
+        task: structuredClone(updated),
+        previous: structuredClone(previous),
       });
-      return { ...updated };
+      return structuredClone(updated);
+    });
+  }
+
+  async duplicate(id: string): Promise<Task> {
+    return this.mutate((tasks) => {
+      const source = tasks.find((t) => t.id === id && t.deletedAt == null);
+      if (!source) throw new Error('Tarefa não encontrada.');
+      const now = nowIso();
+      const suffix = ' (cópia)';
+      const copy: Task = {
+        ...structuredClone(source),
+        id: newId(),
+        title: source.title.slice(0, TITLE_MAX - suffix.length) + suffix,
+        items: source.items.map((it) => ({ ...it, id: newId() })),
+        done: false,
+        pinned: false,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      };
+      tasks.push(copy);
+      this.events?.emit('task.created', { task: structuredClone(copy) });
+      return structuredClone(copy);
     });
   }
 
@@ -126,7 +141,7 @@ export class LocalTaskRepository implements TaskRepository {
       const now = nowIso();
       const deleted: Task = { ...tasks[i], deletedAt: now, updatedAt: now };
       tasks[i] = deleted;
-      this.events?.emit('task.deleted', { task: { ...deleted } });
+      this.events?.emit('task.deleted', { task: structuredClone(deleted) });
     });
   }
 

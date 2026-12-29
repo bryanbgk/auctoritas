@@ -8,10 +8,47 @@
 /** Data no formato 'YYYY-MM-DD' (data local, sem fuso horário). */
 export type LocalDate = string;
 
+/** Horário local no formato 'HH:mm' (24 h). */
+export type LocalTime = string;
+
 /** Data e hora em ISO 8601 UTC, ex.: '2026-12-29T19:31:00.000Z'. */
 export type IsoTimestamp = string;
 
-export const TASK_SCHEMA_VERSION = 1;
+export const TASK_SCHEMA_VERSION = 2;
+
+export const TASK_COLORS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink',
+  'brown',
+  'gray',
+] as const;
+export type TaskColor = (typeof TASK_COLORS)[number];
+
+/** 'note' = texto livre (descrição); 'checklist' = lista de itens marcáveis. */
+export type TaskKind = 'note' | 'checklist';
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+/**
+ * Notificação de prazo da tarefa.
+ * - default: segue a configuração geral do usuário
+ * - custom:  antecedência própria (minutos antes do prazo)
+ * - off:     sem notificação para esta tarefa
+ */
+export type TaskNotification =
+  | { mode: 'default' }
+  | { mode: 'off' }
+  | { mode: 'custom'; offsetMinutes: number };
 
 export interface Task {
   id: string;
@@ -23,11 +60,22 @@ export interface Task {
    * `where('memberIds', 'array-contains', uid)`.
    */
   memberIds: string[];
+  kind: TaskKind;
   title: string;
+  /** Texto da tarefa (usado quando kind = 'note'; mantido ao virar lista). */
   description: string;
+  /** Itens da lista (usado quando kind = 'checklist'). */
+  items: ChecklistItem[];
   /** Data limite para realizar a tarefa, ou null se não tiver. */
   dueDate: LocalDate | null;
+  /** Horário limite (opcional; só existe se houver dueDate). */
+  dueTime: LocalTime | null;
   done: boolean;
+  pinned: boolean;
+  color: TaskColor | null;
+  /** Tags, sem '#', comparadas sem diferenciar maiúsculas. */
+  tags: string[];
+  notification: TaskNotification;
   /** Data de criação (não aparece na lista, só no detalhe). */
   createdAt: IsoTimestamp;
   /** Última alteração — usada para resolver conflitos na sincronização. */
@@ -42,15 +90,46 @@ export interface Task {
   schemaVersion: number;
 }
 
-export interface NewTaskInput {
-  title: string;
-  description?: string;
-  dueDate?: LocalDate | null;
+export type EditableTaskFields = Pick<
+  Task,
+  | 'kind'
+  | 'title'
+  | 'description'
+  | 'items'
+  | 'dueDate'
+  | 'dueTime'
+  | 'done'
+  | 'pinned'
+  | 'color'
+  | 'tags'
+  | 'notification'
+>;
+
+export type NewTaskInput = Pick<EditableTaskFields, 'title'> &
+  Partial<Omit<EditableTaskFields, 'title' | 'done'>>;
+
+export type TaskPatch = Partial<EditableTaskFields>;
+
+export type SortMode =
+  | 'smart'
+  | 'created_desc'
+  | 'created_asc'
+  | 'updated_desc'
+  | 'title';
+
+export interface NotificationSettings {
+  /** Liga/desliga todas as notificações de prazo. */
+  enabled: boolean;
+  /** Antecedência padrão, em minutos antes do prazo. */
+  defaultOffsetMinutes: number;
+  /** Para tarefas sem horário: que horas do dia limite conta como "prazo". */
+  allDayTime: LocalTime;
 }
 
-export type TaskPatch = Partial<
-  Pick<Task, 'title' | 'description' | 'dueDate' | 'done'>
->;
+export interface UserSettings {
+  notifications: NotificationSettings;
+  sort: SortMode;
+}
 
 export interface User {
   id: string;
