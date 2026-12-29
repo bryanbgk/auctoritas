@@ -52,6 +52,9 @@ export const ITEMS_MAX = 200;
 export const TAG_MAX = 30;
 export const TAGS_MAX = 20;
 export const OFFSET_MAX_MINUTES = 60 * 24 * 30;
+/** Tamanho máximo (JSON) dos dados de UMA extensão numa tarefa. */
+export const EXT_DATA_MAX_BYTES = 20_000;
+const EXT_ID_RE = /^[a-z0-9][a-z0-9.-]{1,63}$/;
 
 const LOCAL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -142,6 +145,32 @@ export function normalizeNotification(n: TaskNotification | undefined): TaskNoti
   return { mode: 'custom', offsetMinutes: offset };
 }
 
+export function normalizeExtPatch(ext: Record<string, unknown>): Record<string, unknown> {
+  if (typeof ext !== 'object' || ext == null || Array.isArray(ext))
+    throw new ValidationError('ext', 'Dados de extensão inválidos.');
+  const out: Record<string, unknown> = {};
+  for (const [id, value] of Object.entries(ext)) {
+    if (!EXT_ID_RE.test(id)) throw new ValidationError('ext', `Id de extensão inválido: ${id}`);
+    if (value === undefined) continue;
+    const json = JSON.stringify(value);
+    if (json === undefined) throw new ValidationError('ext', `Dados da extensão ${id} não são JSON.`);
+    if (json.length > EXT_DATA_MAX_BYTES)
+      throw new ValidationError('ext', `Dados da extensão ${id} passam de ${EXT_DATA_MAX_BYTES} bytes.`);
+    out[id] = JSON.parse(json);
+  }
+  return out;
+}
+
+/** Aplica um patch de `ext` (null remove a chave). */
+export function mergeExt(current: Record<string, unknown>, patch: Record<string, unknown>) {
+  const next = { ...current };
+  for (const [id, value] of Object.entries(patch)) {
+    if (value === null) delete next[id];
+    else next[id] = value;
+  }
+  return next;
+}
+
 /** Valida e normaliza um patch; regra: sem data limite não existe horário. */
 export function normalizePatch(patch: TaskPatch, current?: Task): TaskPatch {
   const clean: TaskPatch = {};
@@ -158,6 +187,7 @@ export function normalizePatch(patch: TaskPatch, current?: Task): TaskPatch {
   if (patch.tags !== undefined) clean.tags = normalizeTags(patch.tags);
   if (patch.notification !== undefined)
     clean.notification = normalizeNotification(patch.notification);
+  if (patch.ext !== undefined) clean.ext = normalizeExtPatch(patch.ext);
 
   const finalDate = clean.dueDate !== undefined ? clean.dueDate : current?.dueDate ?? null;
   if (finalDate == null && (clean.dueTime || current?.dueTime)) clean.dueTime = null;

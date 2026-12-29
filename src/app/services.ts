@@ -5,6 +5,8 @@ import { LocalTaskRepository } from '../data/local/LocalTaskRepository';
 import { LocalSettingsRepository, type SettingsRepository } from '../data/SettingsRepository';
 import { PreferencesStore } from '../data/storage';
 import type { TaskRepository } from '../data/TaskRepository';
+import { ExtensionHost } from '../extensions/ExtensionHost';
+import { BUILTIN_EXTENSIONS } from '../extensions';
 import {
   CapacitorNotificationScheduler,
   type NotificationScheduler,
@@ -16,6 +18,7 @@ export interface Services {
   tasks: TaskRepository;
   settings: SettingsRepository;
   notifications: NotificationScheduler;
+  extensions: ExtensionHost;
 }
 
 /**
@@ -27,11 +30,13 @@ export interface Services {
 export function createServices(): Services {
   const events: AppEventBus = new EventBus<AppEvents>();
   const store = new PreferencesStore();
+  const tasks = new LocalTaskRepository(store, events);
   return {
     events,
     auth: new LocalAuthService(store, events),
-    tasks: new LocalTaskRepository(store, events),
+    tasks,
     settings: new LocalSettingsRepository(store),
     notifications: new CapacitorNotificationScheduler(),
+    extensions: new ExtensionHost(BUILTIN_EXTENSIONS, { tasks, events, store }),
   };
 }

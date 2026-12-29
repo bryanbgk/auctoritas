@@ -5,6 +5,7 @@ import { newId } from '../../core/ids';
 import type { ChecklistItem, Task, TaskKind, UserSettings } from '../../core/types';
 import { migrateTask, TITLE_MAX, DESCRIPTION_MAX, ValidationError } from '../../data/TaskRepository';
 import { useServices } from '../App';
+import { ExtensionBoundary, useContributions } from '../extensions';
 import { formatDateTime } from '../format';
 import { ChecklistEditor } from './ChecklistEditor';
 import { ColorPicker } from './ColorPicker';
@@ -24,6 +25,7 @@ interface Props {
 
 export function TaskEditor({ task, newKind = 'note', userId, settings, allTags, onClose, onOpenTask }: Props) {
   const { tasks: repo, notifications } = useServices();
+  const { editorSections, taskActions } = useContributions();
   const isNew = task == null;
 
   // Rascunho: nada é salvo até tocar em "Salvar".
@@ -83,6 +85,7 @@ export function TaskEditor({ task, newKind = 'note', userId, settings, allTags, 
         color: draft.color,
         tags: draft.tags,
         notification: draft.notification,
+        ext: extPatch(),
       };
       const saved = isNew ? await repo.create(userId, data) : await repo.update(task.id, data);
       onClose();
@@ -92,6 +95,47 @@ export function TaskEditor({ task, newKind = 'note', userId, settings, allTags, 
       if (!(err instanceof ValidationError)) console.error(err);
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Só envia as chaves de extensão que mudaram no rascunho (null = removida). */
+  function extPatch(): Record<string, unknown> {
+    const before = task?.ext ?? {};
+    const out: Record<string, unknown> = {};
+    for (const key of new Set([...Object.keys(before), ...Object.keys(draft.ext)])) {
+      const a = JSON.stringify(before[key]);
+      const b = JSON.stringify(draft.ext[key]);
+      if (a !== b) out[key] = draft.ext[key] === undefined ? null : draft.ext[key];
+    }
+    return out;
+  }
+
+  const setExtData = (extensionId: string, data: unknown) =>
+    setDraft((d) => {
+      const ext = { ...d.ext };
+      if (data === undefined) delete ext[extensionId];
+      else ext[extensionId] = data;
+      return { ...d, ext };
+    });
+
+  const visibleActions = task
+    ? taskActions.filter(({ item }) => {
+        try {
+          return item.when ? item.when(task) : true;
+        } catch {
+          return false;
+        }
+      })
+    : [];
+
+  async function runAction(run: (t: Task) => void | Promise<void>) {
+    if (!task) return;
+    try {
+      await run(task);
+      onClose();
+    } catch (err) {
+      console.error(err);
+      setError('A ação da extensão falhou.');
     }
   }
 
@@ -256,6 +300,38 @@ export function TaskEditor({ task, newKind = 'note', userId, settings, allTags, 
           <h3>Tags</h3>
           <TagInput tags={draft.tags} suggestions={tagSuggestions} onChange={(t) => set('tags', t)} />
         </section>
+
+        {editorSections.map(({ extensionId, item }) => (
+          <section key={`${extensionId}:${item.id}`} className="ed-section">
+            <h3>{item.title}</h3>
+            <ExtensionBoundary extensionId={extensionId}>
+              <item.component
+                task={task}
+                data={draft.ext[extensionId]}
+                setData={(d) => setExtData(extensionId, d)}
+              />
+            </ExtensionBoundary>
+          </section>
+        ))}
+
+        {visibleActions.length > 0 && (
+          <section className="ed-section">
+            <h3>Ações</h3>
+            <div className="ext-actions">
+              {visibleActions.map(({ extensionId, item }) => (
+                <button
+                  key={`${extensionId}:${item.id}`}
+                  type="button"
+                  className="btn"
+                  onClick={() => runAction(item.run)}
+                >
+                  {item.emoji && <span aria-hidden="true">{item.emoji}</span>}
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {error && (
           <p className="error" role="alert">

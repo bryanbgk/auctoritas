@@ -106,9 +106,19 @@ export type EditableTaskFields = Pick<
 >;
 
 export type NewTaskInput = Pick<EditableTaskFields, 'title'> &
-  Partial<Omit<EditableTaskFields, 'title' | 'done'>>;
+  Partial<Omit<EditableTaskFields, 'title' | 'done'>> & {
+    /** Dados iniciais de extensões, por id de extensão. */
+    ext?: Record<string, unknown>;
+  };
 
-export type TaskPatch = Partial<EditableTaskFields>;
+export type TaskPatch = Partial<EditableTaskFields> & {
+  /**
+   * Dados de extensões, mesclados por id de extensão:
+   * `{ prioridade: { nivel: 'alta' } }` substitui só a chave `prioridade`;
+   * valor `null` remove a chave.
+   */
+  ext?: Record<string, unknown>;
+};
 
 export type SortMode =
   | 'smart'

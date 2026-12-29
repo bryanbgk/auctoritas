@@ -22,7 +22,7 @@ const lower = (s: string) => s.toLocaleLowerCase('pt-BR');
 
 export function TasksScreen({ user }: { user: User }) {
   const services = useServices();
-  const { tasks: repo, settings: settingsRepo, notifications } = services;
+  const { tasks: repo, settings: settingsRepo, notifications, extensions } = services;
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [filter, setFilter] = useState<Filter>('pending');
@@ -31,6 +31,12 @@ export function TasksScreen({ user }: { user: User }) {
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
 
   useEffect(() => repo.subscribe(user.id, setTasks), [repo, user.id]);
+  useEffect(() => {
+    extensions.start(user);
+    return () => {
+      extensions.stop();
+    };
+  }, [extensions, user]);
   useEffect(() => settingsRepo.subscribe(user.id, setSettings), [settingsRepo, user.id]);
 
   // Reprograma as notificações sempre que tarefas ou configurações mudam.

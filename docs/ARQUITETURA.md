@@ -7,6 +7,8 @@ src/
   core/        tipos (Task, User), eventos, utilitários — sem dependência de UI nem de banco
   data/        TaskRepository (contrato) + implementações (local/, futuramente firebase/)
   auth/        AuthService (contrato) + LocalAuthService
+  notifications/ agendamento local dos avisos de prazo
+  extensions/  API pública, host e extensões internas
   app/         services.ts — único lugar que escolhe as implementações
   ui/          telas React; só conhecem os contratos, nunca o banco
   styles/      CSS responsivo
@@ -85,8 +87,14 @@ limite no horário configurado (padrão 09:00). Tocar no aviso abre a tarefa.
    (`tasks.v1`) trocando `ownerId`/`memberIds` pelo uid do Firebase.
 7. Publicar `firebase/firestore.rules`.
 
-## Módulos (próximas etapas)
+## Extensões (v1)
 
-O `EventBus` em `src/core/events.ts` já emite `task.created`, `task.updated`,
-`task.deleted` e `auth.changed`. A API dos módulos vai expor esses eventos,
-o `ext` de cada tarefa (escopo por módulo) e pontos de contribuição na UI.
+- API pública: `src/extensions/api.ts` (guia completo em `docs/EXTENSOES.md`).
+- `src/extensions/ExtensionHost.ts`: liga e desliga extensões por usuário,
+  cria o `ctx` de cada uma, guarda as contribuições (selos, seções do editor,
+  ações, painéis de configurações) e isola erros.
+- Extensões internas em `src/extensions/builtin/`, registradas em
+  `src/extensions/index.ts`.
+- Dados por tarefa em `task.ext[id]`, mesclados pelo repositório (`TaskPatch.ext`).
+- Próximo passo: extensões externas (.zip/URL), executadas em iframe ou Worker
+  com a mesma API, via mensagens.

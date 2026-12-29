@@ -584,6 +584,16 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 
 .editor-meta { padding-top: 0.5rem; }
 
+/* ---------- Extensões ---------- */
+.chip.ext-badge.info { color: var(--soon); background: color-mix(in srgb, var(--soon) 12%, transparent); }
+.chip.ext-badge.success { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.chip.ext-badge.warning { color: var(--today); background: color-mix(in srgb, var(--today) 14%, transparent); }
+.chip.ext-badge.danger { color: var(--overdue); background: color-mix(in srgb, var(--overdue) 14%, transparent); }
+.ext-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ext-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; text-align: center; }
+.ext-stats > div { display: grid; gap: 0.1rem; background: var(--surface-2); border-radius: 12px; padding: 0.6rem 0.3rem; }
+.ext-stats strong { font-size: 1.4rem; }
+
 /* ---------- Configurações ---------- */
 .settings-card {
   display: grid;

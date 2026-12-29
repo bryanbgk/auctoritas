@@ -1,0 +1,175 @@
+# Histórico do Auctoritas
+
+Registro de **solicitações, decisões e alterações** do projeto, para dar
+contexto a futuros chats e agentes. A entrada mais recente fica no topo.
+
+**Regra para agentes:** toda alteração no projeto ganha uma entrada aqui, no
+mesmo commit. Registre o que foi pedido, as decisões e o motivo, o que mudou
+(arquivos principais) e o que ficou pendente. Atualize também a seção
+"Pendências e próximos passos".
+
+---
+
+## Visão do produto
+
+- Plataforma mobile de tarefas do dia a dia, **modular**: extensões (estilo
+  VS Code) que adicionam ou alteram funções e interagem entre si. No futuro,
+  extensões de outros desenvolvedores.
+- Aparelhos-alvo: Galaxy Z Fold 5 (fechado e aberto), Galaxy S24 e Android em
+  geral; iOS depois.
+- Fluxo de desenvolvimento: o código é feito com o Claude, o APK sai do GitHub
+  Actions a cada push e é instalado no celular pelo Obtainium.
+
+## Pendências e próximos passos
+
+- [ ] **Nuvem**: Firebase Auth + Firestore (cache offline), com tarefas
+      compartilhadas via `memberIds`. Plano em `docs/ARQUITETURA.md`.
+- [ ] **Extensões externas**: instalar por .zip ou URL, rodando isolado
+      (iframe ou Web Worker) com a mesma API v1 e manifesto com permissões.
+- [ ] Backup: exportar e importar um .zip com tarefas e configurações.
+- [ ] Recuperar senha (depende da nuvem).
+- [ ] Ícone do app e ícone pequeno das notificações (hoje usa o padrão).
+- [ ] iOS: `@capacitor/ios` + build num runner macOS; atenção às regras da
+      App Store sobre código baixado (diretrizes 2.5.2 e 4.7).
+- [ ] Novos pontos de contribuição para extensões: modos de ordenação,
+      filtros e telas próprias.
+- [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
+      foi feito).
+
+---
+
+## 0.3.0 — 2026-12-29 · Sistema de extensões v1 e documentação para agentes
+
+**Solicitação**
+- Criar um .md com o histórico de alterações e solicitações para futuros
+  agentes, sempre atualizado.
+- Criar um .md separado com tudo que é preciso para criar extensões sem
+  analisar o projeto inteiro.
+- Publicar o projeto num repositório novo no GitHub.
+
+**Decisões**
+- O guia de extensões só seria útil se existisse uma API real, então foi
+  implementado o **sistema de extensões v1 (internas)**: extensões
+  compiladas junto com o app, registradas em `src/extensions/index.ts`. A API
+  foi desenhada para servir também às extensões externas futuras.
+- Pontos de contribuição: selo no card, seção no editor, ação na tarefa e
+  painel nas configurações. Dados por tarefa em `task.ext[id]` (até 20 KB) e
+  armazenamento privado por extensão e por usuário.
+- Erros isolados: uma extensão com falha não derruba o app nem as outras.
+- O usuário liga e desliga cada extensão em Configurações → Extensões, e a
+  escolha fica salva por usuário.
+- `CLAUDE.md` e `AGENTS.md` na raiz apontam para este histórico e para o guia.
+
+**Alterações**
+- `src/extensions/api.ts`: API pública (tipos e `defineExtension`).
+- `src/extensions/ExtensionHost.ts`: ciclo de vida, contexto e contribuições.
+- `src/extensions/builtin/`: exemplos `prioridade`, `adiar` e `estatisticas`.
+- `src/ui/extensions.tsx`: hooks e boundary de erro; integração em
+  `TaskCard`, `TaskEditor` e `SettingsScreen`.
+- `TaskPatch`/`NewTaskInput` aceitam `ext` (mesclado por id; `null` remove).
+- Docs: `docs/EXTENSOES.md`, `docs/HISTORICO.md`, `CLAUDE.md`, `AGENTS.md`.
+- Testes: `test/extensions.test.ts` (total de 28 testes).
+
+**Pendente**: publicar no GitHub. Falta o usuário conectar o GitHub no
+claude.ai e criar o repositório vazio.
+
+---
+
+## 0.2.0 — 2026-12-29 · Novo visual e funções de organização
+
+**Solicitação** (o usuário pediu uma visão de "dev fullstack sênior com
+UX/UI")
+- Modelo visual melhor para usar e ver as tarefas.
+- Horário opcional na tarefa.
+- Tarefa do tipo lista, com itens marcáveis (como no Google Keep).
+- Cores para destacar tarefas.
+- Tags, com filtro por elas.
+- Notificações: configuração geral e, por tarefa, opção de mudar ou desligar.
+  O aviso indica que a tarefa está perto do prazo.
+- Ordenação, sendo o padrão por data limite e data de criação.
+- Fixar no topo (PIN).
+- Copiar tarefa.
+
+**Decisões**
+- Visual em **cards estilo Keep**: pesquisa no topo, abas
+  Pendentes/Concluídas, botão de ordenar, fileira de tags e seções "Fixadas" e
+  "Outras". No Fold aberto, cards à esquerda e editor à direita; acima de
+  1100px, várias colunas.
+- Editor em **rascunho**: nada é gravado até "Salvar". Trocar Nota ⇄ Lista
+  converte linhas em itens e itens em linhas.
+- Horário só existe com data. Sem horário, o "prazo" para notificar é o
+  horário configurável do dia limite (padrão 09:00).
+- Notificações **locais** (`@capacitor/local-notifications`): reagendadas a
+  cada mudança, até 60 (limite do iOS), e tocar no aviso abre a tarefa. Sem
+  permissão de alarme exato, agenda como inexato em vez de abrir as
+  configurações do Android a cada vez.
+- Ordenação padrão "Prazo e criação": prazo mais próximo primeiro (sem prazo
+  no fim) e, em caso de empate, a criada mais recentemente. Outros modos:
+  criação (nova ou antiga), alteração e título. Concluídas sempre no fim.
+- A cópia ganha "(cópia)" no título, novo id, nova data de criação, sem fixar
+  e como pendente.
+- Extra não pedido: pesquisa por título, descrição, itens e tags.
+- Modelo de dados v2 com migração automática dos registros v1 ao ler.
+
+**Alterações**
+- `src/core/types.ts`: `kind`, `items`, `dueTime`, `pinned`, `color`, `tags`,
+  `notification`, `UserSettings`.
+- `src/data/TaskRepository.ts`: validações, `migrateTask`, `sortTasks(mode)`
+  e `duplicate`.
+- `src/data/SettingsRepository.ts` e `src/core/deadline.ts`.
+- `src/notifications/NotificationScheduler.ts`.
+- UI: `TaskCard`, `TaskEditor`, `ChecklistEditor`, `TagInput`, `ColorPicker`,
+  `NotificationField`, `SettingsScreen` e o CSS reescrito.
+- Workflow: versão do APK = major.minor do `package.json` + número da build.
+
+---
+
+## 0.1.0 — 2026-12-29 · Base do app
+
+**Solicitação**
+- Gerenciador de tarefas simples com login e senha, título, descrição, data
+  limite e data de criação (pode ficar oculta).
+- Armazenamento em nuvem e local, preparando sincronização e compartilhamento
+  futuro. Sugestão do usuário: Firebase com MongoDB. A nuvem podia ficar fora
+  do escopo, mas com o caminho preparado.
+
+**Decisões**
+- **Só Firebase (Auth + Firestore), sem MongoDB**: o Firestore já é NoSQL de
+  documentos e tem cache offline e sincronização. Dois bancos seria
+  redundante.
+- Camadas com contratos (`TaskRepository`, `AuthService`) e implementações
+  locais. Trocar pela nuvem é mudar só `src/app/services.ts`.
+- Campos prontos para sincronizar: UUID gerado no aparelho, `updatedAt`,
+  `deletedAt` (exclusão lógica), `memberIds` e `ext`.
+- Login local com hash PBKDF2-SHA256 (temporário, até o Firebase Auth).
+- Status "concluída" adicionado por necessidade de uso.
+- APK via **GitHub Actions** com chave de assinatura fixa no segredo
+  `DEBUG_KEYSTORE_BASE64`, para cada versão instalar por cima da anterior.
+  Release publicado para o Obtainium.
+
+**Alterações**: estrutura inicial (`src/core`, `src/data`, `src/auth`,
+`src/ui`), `capacitor.config.ts`, projeto `android/`, workflow
+`.github/workflows/android-apk.yml`, `firebase/firestore.rules` (rascunho) e
+`docs/ARQUITETURA.md`.
+
+---
+
+## Antes do código — decisões de plataforma (2026-12-11)
+
+- **Capacitor + TypeScript (web)** escolhido em vez de Kotlin nativo, Flutter
+  ou React Native. Motivo: só código web pode ser carregado em tempo de
+  execução sem recompilar o APK, o que viabiliza extensões instaláveis.
+- **Mihon** (app de mangás em Kotlin, com extensões em APKs separados)
+  avaliado como referência: bom para um contrato estreito ("fonte"), mas
+  pesado para extensões amplas. Ideia aproveitada: contratos estreitos e bem
+  definidos como pontos de contribuição.
+- Extensões planejadas com manifesto, API do host com permissões, barramento
+  de eventos, isolamento e instalação local por .zip, URL ou modo
+  desenvolvedor, sem precisar de catálogo público.
+- O app roda sozinho a partir do APK, sem Termux.
+- Dados locais: SQLite e Filesystem quando o volume crescer. Hoje usa o plugin
+  Preferences, atrás de uma interface.
+- iOS: precisa de Mac ou runner macOS, conta de desenvolvedor para TestFlight
+  e atenção às regras da Apple sobre código baixado.
+- Responsividade por faixas de largura (compacto < 600px, expandido ≥ 600px),
+  `safe-area` e `dvh`. O Fold não reinicia a tela ao abrir ou fechar.

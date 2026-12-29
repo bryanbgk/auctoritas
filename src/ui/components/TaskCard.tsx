@@ -1,6 +1,8 @@
 import { BellOff, CalendarClock, Check, Pin } from 'lucide-react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import type { Task } from '../../core/types';
+import { useServices } from '../App';
+import { useContributions } from '../extensions';
 import { describeDue } from '../format';
 
 interface Props {
@@ -24,6 +26,9 @@ export function TaskCard({
   onToggleItem,
   onTagClick,
 }: Props) {
+  const { extensions } = useServices();
+  useContributions(); // re-renderiza quando extensões ligam/desligam
+  const badges = extensions.badgesFor(task);
   const due = describeDue(task);
   const isList = task.kind === 'checklist';
   const pendingItems = task.items.filter((i) => !i.done);
@@ -95,7 +100,7 @@ export function TaskCard({
           </ul>
         )}
 
-        {(due || task.tags.length > 0 || (isList && task.items.length > 0)) && (
+        {(due || badges.length > 0 || task.tags.length > 0 || (isList && task.items.length > 0)) && (
           <div className="card-foot">
             {due && !task.done && (
               <span className={`chip due ${due.state}`}>
@@ -114,6 +119,12 @@ export function TaskCard({
                 {doneItems}/{task.items.length}
               </span>
             )}
+            {badges.map((b) => (
+              <span key={b.key} className={`chip ext-badge ${b.tone ?? 'neutral'}`}>
+                {b.emoji && <span aria-hidden="true">{b.emoji}</span>}
+                {b.label}
+              </span>
+            ))}
             {task.tags.map((tag) => (
               <button
                 key={tag}

@@ -9,6 +9,7 @@ import {
 } from '../../core/types';
 import { readJson, writeJson, type KeyValueStore } from '../storage';
 import {
+  mergeExt,
   migrateTask,
   normalizePatch,
   normalizeTitle,
@@ -79,9 +80,11 @@ export class LocalTaskRepository implements TaskRepository {
   async create(userId: string, input: NewTaskInput): Promise<Task> {
     const clean = normalizePatch({ ...input, title: normalizeTitle(input.title) });
     const now = nowIso();
+    const { ext, ...fields } = clean;
     const task: Task = {
       ...migrateTask({ id: newId(), ownerId: userId }),
-      ...clean,
+      ...fields,
+      ext: mergeExt({}, ext ?? {}),
       done: false,
       memberIds: [userId],
       createdAt: now,
@@ -100,8 +103,13 @@ export class LocalTaskRepository implements TaskRepository {
       const i = tasks.findIndex((t) => t.id === id && t.deletedAt == null);
       if (i < 0) throw new Error('Tarefa não encontrada.');
       const previous = tasks[i];
-      const clean = normalizePatch(patch, previous);
-      const updated: Task = { ...previous, ...clean, updatedAt: nowIso() };
+      const { ext, ...fields } = normalizePatch(patch, previous);
+      const updated: Task = {
+        ...previous,
+        ...fields,
+        ext: ext ? mergeExt(previous.ext, ext) : previous.ext,
+        updatedAt: nowIso(),
+      };
       tasks[i] = updated;
       this.events?.emit('task.updated', {
         task: structuredClone(updated),
