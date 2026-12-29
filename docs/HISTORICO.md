@@ -70,8 +70,9 @@ mesmo commit. Registre o que foi pedido, as decisões e o motivo, o que mudou
 - Docs: `docs/EXTENSOES.md`, `docs/HISTORICO.md`, `CLAUDE.md`, `AGENTS.md`.
 - Testes: `test/extensions.test.ts` (total de 28 testes).
 
-**Pendente**: publicar no GitHub. Falta o usuário conectar o GitHub no
-claude.ai e criar o repositório vazio.
+**Repositório**: publicado em https://github.com/bryanbgk/auctoritas (branch
+`main`, licença MIT do usuário mantida). O primeiro build do Actions depende do
+segredo `DEBUG_KEYSTORE_BASE64` para que as atualizações instalem por cima.
 
 ---
 
