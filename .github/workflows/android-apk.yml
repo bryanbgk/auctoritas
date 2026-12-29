@@ -31,7 +31,11 @@ jobs:
           java-version: 21
           cache: gradle
 
+      # O Google não distribui mais o pacote 'tools' (padrão antigo da v3),
+      # então instalamos só o platform-tools; o Gradle baixa o resto.
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Instalar dependências
         run: npm ci

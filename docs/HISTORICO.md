@@ -34,7 +34,21 @@ mesmo commit. Registre o que foi pedido, as decisões e o motivo, o que mudou
 - [ ] Novos pontos de contribuição para extensões: modos de ordenação,
       filtros e telas próprias.
 - [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
-      foi feito).
+      foi feito). Confirmar que o build do Actions passa após a 0.3.1.
+
+---
+
+## 0.3.1 — 2026-12-29 · Correção do build no GitHub Actions
+
+**Solicitação**: o Actions falhou com `Failed to find package 'tools'` no passo
+`android-actions/setup-android@v3`.
+
+**Causa e correção**: o Google não distribui mais o pacote `tools` do Android
+SDK, e a v3 da action tenta instalá-lo por padrão. O workflow agora passa
+`packages: 'platform-tools'`; o Gradle baixa a plataforma e as build-tools que
+faltarem.
+
+**Alterações**: `.github/workflows/android-apk.yml`.
 
 ---
 
