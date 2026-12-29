@@ -1,0 +1,81 @@
+name: APK Android
+
+# Gera o APK a cada push na main (ou manualmente pela aba Actions)
+# e publica num Release, pronto para o Obtainium instalar no celular.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes
+        run: npm test
+
+      - name: Build web
+        run: npm run build
+
+      - name: Copiar para o projeto Android
+        run: npx cap sync android
+
+      # Sem uma chave fixa, cada build sai assinada com uma chave diferente
+      # e o Android se recusa a atualizar o app por cima (teria que desinstalar
+      # e perder os dados). Veja "Chave de assinatura" no README.
+      - name: Chave de assinatura fixa
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+          else
+            echo "::warning::Segredo DEBUG_KEYSTORE_BASE64 não configurado: o APK não vai instalar por cima da versão anterior."
+          fi
+
+      - name: Compilar APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }}
+          mkdir -p ../out
+          cp app/build/outputs/apk/debug/app-debug.apk ../out/auctoritas-0.1.${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auctoritas-apk
+          path: out/*.apk
+
+      - name: Publicar Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: Auctoritas 0.1.${{ github.run_number }}
+          body: Build automática do commit ${{ github.sha }}.
+          files: out/*.apk

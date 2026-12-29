@@ -1,0 +1,70 @@
+# Auctoritas
+
+Plataforma mobile para tarefas do dia a dia, preparada para receber módulos
+(extensões). Feita com **Capacitor 9 + React 19 + TypeScript + Vite**.
+
+Versão atual (0.1): gerenciador de tarefas com login local.
+
+- Cadastro e login com e-mail e senha (por enquanto, só no aparelho)
+- Tarefas com título, descrição, data limite e data de criação
+- Marcar como concluída, editar e excluir
+- Layout responsivo: lista e editor lado a lado no Fold aberto e em tablets;
+  editor em tela cheia no S24, no Fold fechado e em celulares comuns
+- Tema claro/escuro automático; botão "voltar" do Android fecha o editor
+
+Arquitetura e plano da nuvem: [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
+## Rodar no computador
+
+Precisa de **Node 24+**.
+
+```bash
+npm install
+npm run dev      # abre em http://localhost:5173 (e na rede local, para o celular)
+npm test         # testes da camada de dados e do login
+```
+
+No navegador, use o modo dispositivo do DevTools (Ctrl+Shift+M) para ver os
+tamanhos do S24 (360×780) e do Fold 5 aberto (~840×700) e fechado (~344×880).
+
+## Gerar o APK sem PC (GitHub Actions)
+
+1. Crie um repositório no GitHub e envie este projeto para a branch `main`.
+2. Configure a chave de assinatura (abaixo). Faça isso uma vez só.
+3. A cada push, a aba **Actions** compila o APK e publica um **Release**
+   (`v0.1.<número>`), com o `.apk` anexado.
+4. No celular, instale o **Obtainium**, adicione a URL do repositório e ele
+   avisa e instala cada versão nova.
+
+### Chave de assinatura
+
+O Android só atualiza um app por cima se as duas versões forem assinadas
+com a mesma chave. Por isso o workflow usa uma chave fixa guardada como segredo:
+
+1. Gere a chave (ou use a que veio junto com este projeto):
+   ```bash
+   keytool -genkeypair -v -keystore debug.keystore -storepass android \
+     -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+     -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+   base64 -w0 debug.keystore > debug-keystore-base64.txt
+   ```
+2. No GitHub: **Settings → Secrets and variables → Actions → New repository
+   secret**, nome `DEBUG_KEYSTORE_BASE64`, valor = conteúdo do `.txt`.
+3. Não envie o `.keystore` para o repositório (já está no `.gitignore`).
+
+Essa chave serve para testes. Para publicar na Play Store, crie uma chave de
+release separada.
+
+## Compilar localmente (opcional)
+
+Com Android Studio instalado:
+
+```bash
+npm run android:sync   # build web + copia para android/
+npm run android:open   # abre no Android Studio (Run ▶ no celular ou emulador)
+```
+
+## iOS (futuro)
+
+`npm install @capacitor/ios && npx cap add ios` — precisa de um Mac com Xcode
+(ou um runner macOS no GitHub Actions) para compilar.
