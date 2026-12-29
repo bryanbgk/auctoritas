@@ -1,0 +1,26 @@
+name: CI
+
+# Valida cada Pull Request para a main: testes e build.
+# O APK só é gerado depois do merge (workflow "APK Android").
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Testes
+        run: npm test
+      - name: Typecheck e build
+        run: npm run build

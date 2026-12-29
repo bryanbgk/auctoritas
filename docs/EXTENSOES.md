@@ -29,6 +29,10 @@ nas configurações). O usuário liga e desliga cada uma em
 
 ## 2. Criar uma extensão em 4 passos
 
+Antes de tudo, crie uma branch a partir da `main`: `feature/<id-da-extensao>`.
+Ao terminar, envie a branch e abra um Pull Request para a `main`. Nunca
+commite direto na `main`.
+
 1. Crie `src/extensions/builtin/<id>.ts` (ou `.tsx`, se tiver interface).
 2. Exporte `defineExtension({ manifest, activate })` como `default`.
 3. Registre em `src/extensions/index.ts`:
@@ -295,3 +299,4 @@ it('funciona', async () => {
 - [ ] `npm test` e `npm run build` passam; há teste em `test/`
 - [ ] funciona com a extensão desligada e religada (nada fica "pendurado")
 - [ ] adicionou uma entrada em `docs/HISTORICO.md`
+- [ ] trabalhou numa branch `feature/<nome-da-extensao>` (nunca na `main`) e abriu um Pull Request para a `main`

@@ -3,6 +3,28 @@
 App mobile de tarefas modular (Capacitor 9 + React 19 + TypeScript + Vite).
 Idioma do projeto e da interface: **português do Brasil**.
 
+## Fluxo obrigatório: branch + Pull Request
+
+**Nunca faça commit nem push direto na `main`.** Toda alteração segue:
+
+1. Atualize a `main` local (`git fetch origin && git checkout main && git pull`).
+2. Crie uma branch a partir da `main`, com um nome curto e descritivo, em
+   minúsculas e com hífens:
+   - `feature/xxxx` para funções novas (ex.: `feature/extensao-kanban`)
+   - `fix/xxxx` para correções de erros e bugs (ex.: `fix/build-actions`)
+3. Faça os commits na branch, incluindo a entrada no `docs/HISTORICO.md`.
+4. Envie a branch (`git push -u origin <branch>`) e abra um **Pull Request
+   para a `main`**, com um resumo do que foi pedido, do que mudou e de como
+   testar.
+5. **Só o usuário aprova e faz o merge.** O agente não faz merge na `main`,
+   nem force push nela.
+6. Se a `main` mudou enquanto o PR estava aberto, atualize a branch (rebase
+   ou merge da `main`) e resolva conflitos na própria branch.
+
+Se não for possível abrir o PR pela ferramenta disponível, envie a branch e
+passe ao usuário o link de comparação:
+`https://github.com/bryanbgk/auctoritas/compare/main...<branch>`.
+
 ## Antes de começar
 
 1. Leia `docs/HISTORICO.md`: tem o que já foi pedido, as decisões e as pendências.
@@ -28,8 +50,10 @@ npm run build      # typecheck + build web
 npx cap sync android
 ```
 
-O APK é gerado pelo GitHub Actions a cada push na `main`
-(`.github/workflows/android-apk.yml`).
+O APK é gerado pelo GitHub Actions a cada push na `main`, ou seja, depois do
+merge de um PR (`.github/workflows/android-apk.yml`). Em cada PR, o workflow
+`.github/workflows/ci.yml` roda os testes e o build para validar antes da
+aprovação.
 
 ## Convenções
 

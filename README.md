@@ -41,11 +41,19 @@ npm test         # testes da camada de dados e do login
 No navegador, use o modo dispositivo do DevTools (Ctrl+Shift+M) para ver os
 tamanhos do S24 (360×780) e do Fold 5 aberto (~840×700) e fechado (~344×880).
 
+## Como contribuir (fluxo de branches)
+
+- Nada vai direto para a `main`. Crie uma branch a partir dela:
+  `feature/xxxx` para funções novas ou `fix/xxxx` para correções.
+- Abra um Pull Request para a `main`. O CI roda os testes e o build, e o merge
+  só acontece depois de aprovado.
+- Cada alteração registra uma entrada em `docs/HISTORICO.md`.
+
 ## Gerar o APK sem PC (GitHub Actions)
 
 1. Crie um repositório no GitHub e envie este projeto para a branch `main`.
 2. Configure a chave de assinatura (abaixo). Faça isso uma vez só.
-3. A cada push, a aba **Actions** compila o APK e publica um **Release**
+3. A cada merge na `main`, a aba **Actions** compila o APK e publica um **Release**
    (`v0.3.<número>`), com o `.apk` anexado.
 4. No celular, instale o **Obtainium**, adicione a URL do repositório e ele
    avisa e instala cada versão nova.
