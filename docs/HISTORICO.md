@@ -3,8 +3,10 @@
 Registro de **solicitações, decisões e alterações** do projeto, para dar
 contexto a futuros chats e agentes. A entrada mais recente fica no topo.
 
-**Regra para agentes:** toda alteração no projeto ganha uma entrada aqui, no
-mesmo commit. Registre o que foi pedido, as decisões e o motivo, o que mudou
+**Regras para agentes:** toda alteração é feita numa branch nova
+(`feature/xxxx` para funções, `fix/xxxx` para correções) e entra na `main` só
+por Pull Request aprovado pelo usuário (detalhes em `CLAUDE.md`). Toda
+alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, as decisões e o motivo, o que mudou
 (arquivos principais) e o que ficou pendente. Atualize também a seção
 "Pendências e próximos passos".
 
@@ -35,6 +37,31 @@ mesmo commit. Registre o que foi pedido, as decisões e o motivo, o que mudou
       filtros e telas próprias.
 - [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
       foi feito). Confirmar que o build do Actions passa após a 0.3.1.
+
+---
+
+## Processo — 2026-12-29 · Branches e Pull Requests obrigatórios
+
+**Solicitação**
+- Desfazer o commit da 0.4 (extensão Kanban) na `main` e deixá-lo na branch
+  `feature/extensao-kanban`, criada pelo usuário.
+- Daqui em diante, toda alteração em branch nova, entrando na `main` só por
+  PR aprovado.
+- Padrão de nomes: `feature/xxxx` para funções novas e `fix/xxxx` para
+  correções de erros e bugs.
+- Registrar o passo nos .md para os agentes seguirem.
+
+**Decisões e alterações**
+- `main` voltou para o commit da 0.3.1 (`9354a53`), com force push único,
+  feito a pedido do usuário. A 0.4 está intacta em `feature/extensao-kanban`
+  (`7735bcf`).
+- Fluxo documentado em `CLAUDE.md` (seção "Fluxo obrigatório"), em
+  `AGENTS.md`, no topo deste histórico, no `README.md` e no checklist de
+  `docs/EXTENSOES.md`.
+- Novo workflow `.github/workflows/ci.yml`: testes e build em todo PR para a
+  `main`. O APK continua sendo gerado só após o merge.
+- Esta mudança veio na branch `feature/fluxo-branches-pr`. Ordem de merge
+  sugerida: primeiro esta, depois `feature/extensao-kanban`.
 
 ---
 
