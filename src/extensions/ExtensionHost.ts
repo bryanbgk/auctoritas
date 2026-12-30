@@ -10,6 +10,7 @@ import {
   type ExtensionContext,
   type SettingsSection,
   type TaskAction,
+  type ViewContribution,
 } from './api';
 
 export interface Owned<T> {
@@ -22,10 +23,15 @@ export interface ContributionsSnapshot {
   editorSections: Owned<EditorSection>[];
   settingsSections: Owned<SettingsSection>[];
   taskActions: Owned<TaskAction>[];
+  views: Owned<ViewContribution>[];
 }
+
+/** De onde a extensão veio: compilada no app, catálogo oficial ou URL de desenvolvimento. */
+export type ExtensionSource = 'builtin' | 'catalog' | 'dev';
 
 export interface ExtensionInfo {
   extension: Extension;
+  source: ExtensionSource;
   enabled: boolean;
   active: boolean;
   error: string | null;
@@ -36,6 +42,7 @@ const EMPTY: ContributionsSnapshot = {
   editorSections: [],
   settingsSections: [],
   taskActions: [],
+  views: [],
 };
 
 /**
@@ -51,16 +58,58 @@ export class ExtensionHost {
   private snapshot: ContributionsSnapshot = EMPTY;
   private listeners = new Set<() => void>();
   private infoCache: ExtensionInfo[] | null = null;
+  private sources = new Map<string, ExtensionSource>();
+  /** Escolhas salvas do usuário atual (liga/desliga), para extensões adicionadas depois. */
+  private saved: Record<string, boolean> = {};
+
+  private extensions: Extension[];
 
   constructor(
-    private extensions: Extension[],
+    builtins: Extension[],
     private deps: { tasks: TaskRepository; events: AppEventBus; store: KeyValueStore },
   ) {
-    const ids = new Set<string>();
-    for (const ext of extensions) {
-      if (ids.has(ext.manifest.id)) throw new Error(`Extensão duplicada: ${ext.manifest.id}`);
-      ids.add(ext.manifest.id);
+    this.extensions = [];
+    for (const ext of builtins) {
+      if (this.sources.has(ext.manifest.id)) throw new Error(`Extensão duplicada: ${ext.manifest.id}`);
+      this.extensions.push(ext);
+      this.sources.set(ext.manifest.id, 'builtin');
     }
+  }
+
+  // ------------------------------------------------- extensões instaladas
+
+  /**
+   * Adiciona uma extensão carregada em tempo de execução (catálogo ou URL).
+   * Se houver usuário logado e ela estiver ligada, já ativa.
+   */
+  async add(ext: Extension, source: Exclude<ExtensionSource, 'builtin'>): Promise<void> {
+    const id = ext.manifest.id;
+    if (this.sources.get(id) === 'builtin')
+      throw new Error(`"${id}" é uma extensão interna do app e não pode ser substituída.`);
+    if (this.sources.has(id)) await this.remove(id);
+    this.extensions.push(ext);
+    this.sources.set(id, source);
+    if (this.user) {
+      const on = this.saved[id] ?? ext.manifest.enabledByDefault ?? true;
+      this.enabled.set(id, on);
+      if (on) await this.activate(ext);
+    }
+    this.changed();
+  }
+
+  /** Remove uma extensão instalada (desativa e tira da lista). */
+  async remove(id: string): Promise<void> {
+    if (this.sources.get(id) === 'builtin') throw new Error(`"${id}" é interna e não pode ser removida.`);
+    await this.deactivate(id);
+    this.extensions = this.extensions.filter((e) => e.manifest.id !== id);
+    this.sources.delete(id);
+    this.enabled.delete(id);
+    this.errors.delete(id);
+    this.changed();
+  }
+
+  has(id: string): boolean {
+    return this.sources.has(id);
   }
 
   // ------------------------------------------------------------ ciclo de vida
@@ -70,6 +119,7 @@ export class ExtensionHost {
     await this.stop();
     this.user = user;
     const saved = await readJson<Record<string, boolean>>(this.deps.store, this.enabledKey(), {});
+    this.saved = saved;
     this.enabled.clear();
     for (const ext of this.extensions) {
       const on = saved[ext.manifest.id] ?? ext.manifest.enabledByDefault ?? true;
@@ -89,7 +139,8 @@ export class ExtensionHost {
     const ext = this.extensions.find((e) => e.manifest.id === id);
     if (!ext || !this.user) return;
     this.enabled.set(id, on);
-    await writeJson(this.deps.store, this.enabledKey(), Object.fromEntries(this.enabled));
+    this.saved = { ...this.saved, [id]: on };
+    await writeJson(this.deps.store, this.enabledKey(), this.saved);
     if (on) await this.activate(ext);
     else await this.deactivate(id);
     this.changed();
@@ -101,7 +152,7 @@ export class ExtensionHost {
 
   private async activate(ext: Extension) {
     const id = ext.manifest.id;
-    if (this.active.has(id) || !this.user) return;
+    if (this.active.has(id) || !this.user || !this.extensions.includes(ext)) return;
     this.errors.delete(id);
     if (ext.manifest.apiVersion !== EXTENSION_API_VERSION) {
       this.errors.set(id, `Requer apiVersion ${ext.manifest.apiVersion}; o app oferece ${EXTENSION_API_VERSION}.`);
@@ -213,6 +264,7 @@ export class ExtensionHost {
         editorSection: (section) => contrib('editorSections', section),
         settingsSection: (section) => contrib('settingsSections', section),
         taskAction: (action) => contrib('taskActions', action),
+        view: (view) => contrib('views', view),
       },
     };
     return ctx;
@@ -223,6 +275,7 @@ export class ExtensionHost {
     editorSections: [],
     settingsSections: [],
     taskActions: [],
+    views: [],
   };
 
   private rebuild() {
@@ -233,6 +286,7 @@ export class ExtensionHost {
       editorSections: [...this.registry.editorSections].sort(byOrder),
       settingsSections: [...this.registry.settingsSections].sort(byOrder),
       taskActions: [...this.registry.taskActions],
+      views: [...this.registry.views],
     };
     this.changed();
   }
@@ -255,6 +309,7 @@ export class ExtensionHost {
     if (!this.infoCache)
       this.infoCache = this.extensions.map((extension) => ({
         extension,
+        source: this.sources.get(extension.manifest.id) ?? 'builtin',
         enabled: this.enabled.get(extension.manifest.id) ?? false,
         active: this.active.has(extension.manifest.id),
         error: this.errors.get(extension.manifest.id) ?? null,

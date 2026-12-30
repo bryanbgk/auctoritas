@@ -5,67 +5,153 @@ Leia do começo ao fim antes de começar.
 
 ---
 
-## 1. O que é o Auctoritas (resumo para quem chegou agora)
+## 1. O que é o Auctoritas e como funcionam as extensões
 
 App mobile de tarefas (Android; iOS no futuro) feito com **Capacitor 9 +
 React 19 + TypeScript + Vite**. Cada tarefa pode ser uma **nota** (texto) ou
 uma **lista** (itens marcáveis), e tem data e horário limite, cor, tags,
-fixação no topo e notificação de prazo. Hoje os dados ficam só no aparelho; a
-nuvem (Firebase) vem depois, sem mudar esta API.
+fixação no topo e notificação de prazo. Os dados ficam no aparelho; a nuvem
+(Firebase) vem depois, sem mudar esta API.
 
-**Extensões** adicionam funções sem mexer no núcleo: elas reagem a eventos,
+**Extensões** adicionam funções sem mexer no app: elas reagem a eventos,
 guardam dados próprios em cada tarefa e colocam elementos na interface por
-**pontos de contribuição** (selos no card, seções no editor, ações e painéis
-nas configurações). O usuário liga e desliga cada uma em
-**Configurações → Extensões**.
+**pontos de contribuição**: selos no card, seções no editor, ações, painéis nas
+configurações e telas inteiras (como o quadro Kanban).
 
-> **Estado atual (v1):** as extensões são **internas**, ou seja, compiladas
-> junto com o app e registradas numa lista. A instalação de extensões externas
-> (pacote .zip, rodando isolado) está planejada **com esta mesma API**, então
-> uma extensão escrita hoje deve funcionar lá com mudanças mínimas, desde que
-> siga as regras da seção 7.
+### Três repositórios
+
+| Repositório | Papel |
+|---|---|
+| [`auctoritas`](https://github.com/bryanbgk/auctoritas) | o app; carrega e roda as extensões; tem o `sdk/` |
+| `auctoritas-ext-<nome>` (um por extensão, de qualquer dono) | o código de **uma** extensão e o build dela em `dist/` |
+| [`auctoritas-extensions`](https://github.com/bryanbgk/auctoritas-extensions) | o **catálogo oficial**: lista, por código, das versões aprovadas |
+
+### Como uma extensão chega ao celular
+
+1. O autor compila a extensão. O build gera `dist/extension.js` (módulo ES),
+   `dist/extension.css` e `dist/manifest.json`, que são commitados no
+   repositório dela.
+2. Para entrar no catálogo, um PR no `auctoritas-extensions` adiciona a versão
+   com o **commit** (`ref`) e o **SHA-256** dos arquivos. O dono do catálogo
+   revisa e aprova.
+3. No app, em **Configurações → Extensões → Catálogo oficial**, o usuário toca
+   em **Instalar**. O app baixa os arquivos daquele commit, **confere os
+   hashes** e só então instala. O código fica salvo no aparelho e funciona
+   offline.
+4. Para desenvolver, há também **Configurações → Extensões → Desenvolvedor**:
+   instalar pela URL de um `manifest.json` (ex.: o PC na mesma rede), sem
+   verificação.
+
+O app também tem extensões **internas** de exemplo (Prioridade, Adiar prazo,
+Estatísticas), compiladas junto com ele em `src/extensions/builtin/`. Elas
+usam a mesma API.
+
+> **Segurança:** extensões rodam dentro do app, com acesso à API do `ctx`, do
+> mesmo jeito que extensões do VS Code. Por isso o catálogo fixa o código pelo
+> hash e só lista o que foi revisado. Não há isolamento (iframe/Worker) nesta
+> versão.
 
 ---
 
-## 2. Criar uma extensão em 4 passos
+## 2. Criar uma extensão nova
 
-Antes de tudo, crie uma branch a partir da `main`: `feature/<id-da-extensao>`.
-Ao terminar, envie a branch e abra um Pull Request para a `main`. Nunca
-commite direto na `main`.
+### 2.1 Começar o repositório
 
-1. Crie `src/extensions/builtin/<id>.ts` (ou `.tsx`, se tiver interface).
-2. Exporte `defineExtension({ manifest, activate })` como `default`.
-3. Registre em `src/extensions/index.ts`:
-   ```ts
-   import minhaExt from './builtin/minha-ext';
-   export const BUILTIN_EXTENSIONS: Extension[] = [prioridade, adiar, estatisticas, minhaExt];
-   ```
-4. Rode `npm test` e `npm run build`. Para ver no navegador: `npm run dev`.
-   Escreva um teste em `test/` (veja a seção 8).
+O jeito mais rápido é copiar o
+[auctoritas-ext-kanban](https://github.com/bryanbgk/auctoritas-ext-kanban)
+e apagar o que for do Kanban. Estrutura:
 
-Esqueleto mínimo:
+```
+auctoritas-ext-<nome>/
+  extension.json        manifesto: id, name, version, description, author, apiVersion
+  package.json          scripts build/test/dev/release-info; dependências abaixo
+  tsconfig.json         paths: { "auctoritas": ["./sdk/auctoritas.ts"] }
+  vite.config.ts        export default auctoritasExtension({ root: import.meta.dirname })
+  vitest.config.ts      alias auctoritas → sdk/auctoritas.ts (React de verdade nos testes)
+  sdk/                  CÓPIA do sdk/ do app; não editar
+  src/index.tsx         export default defineExtension({ manifest, activate })
+  test/                 testes com sdk/testing.ts
+  dist/                 build (commitado)
+  scripts/dev.mjs, scripts/release-info.mjs
+  CLAUDE.md, AGENTS.md, HISTORICO.md, README.md
+  .github/workflows/ci.yml   testes + build + confere se dist/ está em dia
+```
 
+Dependências (use as mesmas versões do app):
+- `dependencies`: `lucide-react`, se usar ícones;
+- `devDependencies`: `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`,
+  `react`, `@types/react`, `@types/node`.
+
+O `react` só serve para tipos e testes: no app, a extensão usa o React do
+próprio app.
+
+### 2.2 O SDK (`sdk/` do app, copiado para a extensão)
+
+| Arquivo | Para quê |
+|---|---|
+| `sdk/auctoritas.ts` | tipos públicos e `defineExtension`. É **gerado** a partir do app (`npm run sdk`), então nunca difere da API real |
+| `sdk/react.ts`, `sdk/jsx-runtime.ts` | trocam `react` pelo React do app no build (via `globalThis.__AUCTORITAS__`) |
+| `sdk/vite.ts` | `auctoritasExtension()`: build em modo biblioteca, sem minificar (para revisão), gera `dist/manifest.json` e serve `dist/` com CORS no `npm run dev` |
+| `sdk/testing.ts` | `createTestEnv()`: tarefas em memória, eventos e storage, para testar sem o app |
+
+Na extensão, importe a API assim: `import { defineExtension } from 'auctoritas'`.
+
+### 2.3 Esqueleto mínimo
+
+`extension.json`:
+```json
+{
+  "id": "minha-ext",
+  "name": "Minha extensão",
+  "version": "1.0.0",
+  "description": "Uma frase dizendo o que faz.",
+  "author": "seu-usuario",
+  "apiVersion": 1,
+  "repository": "https://github.com/seu-usuario/auctoritas-ext-minha-ext"
+}
+```
+
+`src/index.tsx`:
 ```ts
-import { defineExtension } from '../api';
+import { defineExtension } from 'auctoritas';
+import meta from '../extension.json';
 
 export default defineExtension({
-  manifest: {
-    id: 'minha-ext',             // minúsculas, números, '.' e '-'; 2 a 64 caracteres
-    name: 'Minha extensão',
-    version: '1.0.0',
-    description: 'Uma frase dizendo o que faz.',
-    apiVersion: 1,
-    // enabledByDefault: false,  // padrão: true
-  },
+  manifest: { id: meta.id, name: meta.name, version: meta.version, description: meta.description, author: meta.author, apiVersion: 1 },
   activate(ctx) {
     ctx.contribute.cardBadge((task) => (task.title.includes('!') ? { label: 'Urgente', tone: 'danger' } : null));
   },
 });
 ```
 
-**Importe somente de `../api`** (e de `react`, se tiver interface). Não
-importe nada de `src/core`, `src/data`, `src/ui` etc.: são detalhes internos
-que podem mudar.
+- `id`: minúsculas, números, `.` e `-`, de 2 a 64 caracteres. É a chave dos
+  dados salvos (`task.ext[id]`): **nunca mude depois de publicar**.
+- `enabledByDefault: false` no manifesto deixa a extensão desligada após
+  instalar (padrão: ligada).
+
+### 2.4 Ciclo de desenvolvimento
+
+```bash
+npm install
+npm test        # testes com sdk/testing.ts
+npm run dev     # recompila ao salvar e serve dist/ em :5174, mostrando a URL
+```
+
+No app (no celular ou em `npm run dev` do app no PC): **Configurações →
+Extensões → Desenvolvedor**, cole `http://<ip-do-pc>:5174/manifest.json`,
+toque em **Instalar da URL** e depois em **Recarregar** a cada mudança.
+
+### 2.5 Publicar no catálogo
+
+1. Na extensão (branch `feature/...` ou `fix/...`): suba a versão em
+   `extension.json` e `package.json`, rode `npm run build`, commite o código e
+   o `dist/` e abra o PR. O CI falha se o `dist/` não corresponder ao código.
+2. Depois do merge, rode `npm run release-info` na `main` atualizada. Ele
+   imprime o bloco de versão (commit + SHA-256).
+3. No `auctoritas-extensions`, numa branch `feature/<id>`, adicione o bloco em
+   `versions` (ou a entrada inteira, se for nova), rode
+   `node scripts/validate.mjs` e abra o PR. Após o merge, a versão aparece no
+   app sem precisar de build novo do app.
 
 ---
 
@@ -158,7 +244,7 @@ Aparece no editor da tarefa depois de "Tags", na ordem de `order` (padrão
 100, menor vem primeiro).
 
 ```tsx
-function Secao({ task, data, setData }: EditorSectionProps) {
+function Secao({ task, draft, data, setData }: EditorSectionProps) {
   return (
     <label className="field">
       <span>Texto livre</span>
@@ -170,6 +256,8 @@ ctx.contribute.editorSection({ id: 'nota', title: 'Observação', component: Sec
 ```
 
 - `data` = `task.ext[manifest.id]` **do rascunho**.
+- `draft` = rascunho completo da tarefa (título, data limite etc. ainda não
+  salvos). Use para pré-visualizações, como "próxima data". É somente leitura.
 - `setData(x)` altera o rascunho. O valor só é gravado quando o usuário toca
   em **Salvar**, e é descartado se ele fechar sem salvar. `undefined` remove.
 - `task` é `null` em tarefa nova (ainda sem id).
@@ -204,6 +292,42 @@ function Painel({ ctx }: SettingsSectionProps) {
 ctx.contribute.settingsSection({ id: 'painel', title: 'Minha extensão', component: Painel });
 ```
 
+### 5.5 `view({ id, title, emoji?, component })`: tela inteira
+
+Uma visualização alternativa à lista principal, como um quadro, um calendário
+ou um relatório. Quando existe pelo menos uma, aparece o seletor
+**Lista | <title>** no topo, e a escolha fica salva. Em telas largas (Fold
+aberto), a tela ocupa a largura toda e o editor abre como gaveta à direita.
+
+```tsx
+function MinhaTela({ ctx, tasks, openTask, createTask }: ViewProps) {
+  return (
+    <ul>
+      {tasks.map((t) => <li key={t.id} onClick={() => openTask(t.id)}>{t.title}</li>)}
+      <button className="btn" onClick={() => createTask({ ext: { 'minha-ext': { origem: 'tela' } } })}>Nova</button>
+    </ul>
+  );
+}
+ctx.contribute.view({ id: 'tela', title: 'Minha tela', component: MinhaTela });
+```
+
+- `tasks`: tarefas **pendentes e concluídas**, já filtradas pela pesquisa e
+  pela tag ativa, na ordenação escolhida. As abas Pendentes/Concluídas somem
+  nas telas de extensão.
+- `openTask(id)` abre o editor. `createTask(initial?)` abre o editor de uma
+  tarefa nova com dados iniciais, inclusive `ext`.
+- O componente recebe `ctx`, então pode alterar tarefas direto (ex.: mover um
+  card com `ctx.tasks.setData`).
+- Contêineres com rolagem horizontal precisam de `min-width: 0` (ou
+  `grid-template-columns: minmax(0, 1fr)` no pai) para não estourar a tela.
+
+### Estado compartilhado entre componentes
+
+Os componentes recebem só props. Para compartilhar estado reativo (ex.: a
+configuração das colunas) entre a tela, o editor e as configurações, crie um
+*store* por `ctx`, carregado no `activate` e lido com `useSyncExternalStore`.
+Veja `BoardStore`/`useBoard` em `src/board.ts` da extensão Kanban.
+
 ---
 
 ## 6. Interface: classes CSS disponíveis
@@ -225,78 +349,96 @@ Variáveis CSS: `--primary`, `--surface`, `--surface-2`, `--text`, `--muted`,
 `--border`, `--danger`, `--ok`, `--radius`. Não use cores fixas nem `position:
 fixed`. Para áreas tocáveis, deixe no mínimo 44px.
 
-Ícones: o app usa `lucide-react` (pode importar). Para `CardBadge` e
-`TaskAction`, use `emoji`.
+Ícones: o app usa `lucide-react` (pode importar). Ele entra no pacote da
+extensão. Para `CardBadge` e `TaskAction`, use `emoji`.
+
+**CSS próprio**: importe um `.css` da extensão (ex.: `import './kanban.css'`).
+O build gera `dist/extension.css`, que o app injeta ao carregar a extensão e
+remove ao desinstalar. **Todas as classes devem começar com `.ext-<id>-`**
+(ex.: `.ext-kanban-card`). Use as variáveis acima, e não estilize elementos
+soltos (`button`, `input`) nem classes do app.
+
+As classes de cor das tarefas (`c-red`, `c-blue`, …) definem `--card-bg`:
+`className={t.color ? `c-${t.color}` : ''}` com
+`background: var(--card-bg, var(--surface))`.
 
 ---
 
-## 7. Regras (para funcionar hoje e nas extensões externas futuras)
+## 7. Regras
 
-1. **Só importe de `../api` e `react`** (e `lucide-react`). Nada de `window.localStorage`,
-   `@capacitor/*` ou módulos internos: use `ctx.storage` e `ctx.tasks`.
+1. **Importe só de `auctoritas` (o SDK), `react`, `lucide-react` e dos
+   arquivos da própria extensão** (inclusive o `.css` dela). Nada de
+   `window.localStorage`, `fetch`, `@capacitor/*` ou módulos internos do app:
+   use `ctx.storage` e `ctx.tasks`.
 2. **Dados próprios só em `task.ext[manifest.id]`** (via `setData`) ou em
    `ctx.storage`. Não invente campos no núcleo.
 3. **Dados JSON puros** (sem Date, Map, funções). Datas como string ISO.
 4. **Não guarde a referência de `task`** para usar depois: busque de novo com
    `ctx.tasks.get(id)`.
-5. **`id` estável**: ele é a chave dos dados salvos. Trocar o id "perde" os dados.
+5. **`id` estável**: ele é a chave dos dados salvos.
 6. **Versão dos seus dados**: se o formato for mudar, guarde
    `{ v: 1, ... }` e migre ao ler.
 7. Funções de `cardBadge` e `when` devem ser **puras e rápidas**.
 8. Textos da interface em **português do Brasil**.
-9. Sem rede por enquanto: a API ainda não oferece `fetch`. Se precisar,
-   proponha a capacidade nova no `docs/HISTORICO.md`.
+9. A API ainda não oferece rede. Se precisar, proponha a capacidade nova no
+   `docs/HISTORICO.md` do app.
+10. **`sdk/` não se edita na extensão.** Para atualizar, copie de novo do app.
 
 ---
 
 ## 8. Testes
 
-Use Vitest com o host real e armazenamento em memória:
+Use Vitest com `sdk/testing.ts`, que imita o app: tarefas em memória com
+validação básica, mescla de `ext`, eventos e storage.
 
 ```ts
-import { describe, expect, it } from 'vitest';
-import { EventBus, type AppEvents } from '../src/core/events';
-import { LocalTaskRepository } from '../src/data/local/LocalTaskRepository';
-import { MemoryStore } from '../src/data/storage';
-import { ExtensionHost } from '../src/extensions/ExtensionHost';
-import minhaExt from '../src/extensions/builtin/minha-ext';
+import { expect, it } from 'vitest';
+import { createTestEnv } from '../sdk/testing';
+import minhaExt from '../src/index';
 
-const user = { id: 'u1', email: 'a@b.co', displayName: 'A', createdAt: '' };
+it('marca tarefas urgentes', async () => {
+  const env = createTestEnv();
+  const ctx = await env.activate(minhaExt);       // o mesmo ctx que a extensão recebe
+  const t = await env.createTask({ title: 'Pagar conta!' });
+  expect(env.badgesFor(t).map((b) => b.label)).toEqual(['Urgente']);
 
-it('funciona', async () => {
-  const store = new MemoryStore();
-  const events = new EventBus<AppEvents>();
-  const tasks = new LocalTaskRepository(store, events);
-  const host = new ExtensionHost([minhaExt], { tasks, events, store });
-  await host.start(user);
-
-  const t = await tasks.create('u1', { title: 'Teste!' });
-  expect(host.badgesFor(t).map((b) => b.label)).toEqual(['Urgente']);
-  const ctx = host.contextFor('minha-ext')!;           // o mesmo ctx que a extensão recebeu
-  const acoes = host.getContributions().taskActions;    // e editorSections, settingsSections
+  await env.updateTask(t.id, { done: true });     // como o usuário faria (dispara eventos)
+  await env.settle();                             // espera filas/promessas da extensão
+  env.contributions.views;                        // e editorSections, settingsSections, taskActions
 });
 ```
-
-(Os testes podem importar módulos internos; a extensão, não.)
 
 ---
 
 ## 9. Exemplos prontos (copie e adapte)
 
-| Arquivo | Mostra |
+| Onde | Mostra |
 |---|---|
-| `src/extensions/builtin/prioridade.tsx` | `editorSection` + `cardBadge` + dados em `task.ext` |
-| `src/extensions/builtin/adiar.ts` | `taskAction` com `when` + `ctx.tasks.update` |
-| `src/extensions/builtin/estatisticas.tsx` | `events.on` + `ctx.storage` + `settingsSection` |
+| [auctoritas-ext-kanban](https://github.com/bryanbgk/auctoritas-ext-kanban) | extensão **externa** completa: `view` (quadro), `editorSection` com `draft`, `settingsSection`, `cardBadge`, eventos com fila, store reativo, CSS próprio, criação de tarefas (recorrência), testes e CI |
+| `src/extensions/builtin/prioridade.tsx` (app) | `editorSection` + `cardBadge` + dados em `task.ext` |
+| `src/extensions/builtin/adiar.ts` (app) | `taskAction` com `when` + `ctx.tasks.update` |
+| `src/extensions/builtin/estatisticas.tsx` (app) | `events.on` + `ctx.storage` + `settingsSection` |
 
 ---
 
 ## 10. Checklist antes de entregar
 
-- [ ] `id` único, em minúsculas; `apiVersion: 1`; descrição em uma frase
-- [ ] registrada em `src/extensions/index.ts`
-- [ ] importa só de `../api`, `react` e `lucide-react`
-- [ ] `npm test` e `npm run build` passam; há teste em `test/`
-- [ ] funciona com a extensão desligada e religada (nada fica "pendurado")
-- [ ] adicionou uma entrada em `docs/HISTORICO.md`
-- [ ] trabalhou numa branch `feature/<nome-da-extensao>` (nunca na `main`) e abriu um Pull Request para a `main`
+- [ ] Trabalhou numa branch `feature/...` ou `fix/...`, nunca na `main`, e abriu um Pull Request
+- [ ] `id` único, em minúsculas; `apiVersion: 1`; descrição em uma frase; versão em `extension.json` e `package.json`
+- [ ] Importa só de `auctoritas`, `react`, `lucide-react` e arquivos próprios; CSS com prefixo `.ext-<id>-`
+- [ ] `npm test` e `npm run build` passam; `dist/` commitado
+- [ ] Testou no app pelo modo Desenvolvedor, inclusive desligando e religando
+- [ ] Entrada nova no `HISTORICO.md` da extensão
+- [ ] Depois do merge: PR no `auctoritas-extensions` com o bloco do `npm run release-info`
+
+---
+
+## 11. Para quem mexe no app: manter o SDK
+
+- A API pública fica em `src/extensions/api.ts`. Mudou a API? Rode
+  `npm run sdk` para regenerar `sdk/auctoritas.ts`. O CI roda
+  `npm run sdk:check` e falha se ele estiver desatualizado.
+- Só **adições** são compatíveis na v1. Remover ou mudar algo exige
+  `apiVersion: 2`, e as extensões e o catálogo precisam acompanhar.
+- O formato do catálogo é lido em `src/extensions/external/catalog.ts`, e a
+  instalação fica em `src/extensions/external/ExternalExtensions.ts`.

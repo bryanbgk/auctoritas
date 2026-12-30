@@ -92,9 +92,18 @@ limite no horário configurado (padrão 09:00). Tocar no aviso abre a tarefa.
 - API pública: `src/extensions/api.ts` (guia completo em `docs/EXTENSOES.md`).
 - `src/extensions/ExtensionHost.ts`: liga e desliga extensões por usuário,
   cria o `ctx` de cada uma, guarda as contribuições (selos, seções do editor,
-  ações, painéis de configurações) e isola erros.
-- Extensões internas em `src/extensions/builtin/`, registradas em
+  ações, painéis, telas) e isola erros. Aceita extensões adicionadas e
+  removidas em tempo de execução.
+- **Internas**: exemplos em `src/extensions/builtin/`, registrados em
   `src/extensions/index.ts`.
+- **Externas**: `src/extensions/external/`.
+  - `catalog.ts` lê o catálogo oficial (repositório `auctoritas-extensions`).
+  - `ExternalExtensions.ts` baixa os arquivos do commit aprovado, confere o
+    SHA-256, salva no aparelho e carrega com `import()` de uma URL blob.
+    Também instala pela URL de um `manifest.json` (modo desenvolvedor).
+  - `shared.ts` expõe React e o runtime JSX em `globalThis.__AUCTORITAS__`
+    para as extensões.
+- **SDK** (`sdk/`): tipos gerados de `api.ts` (`npm run sdk`), shims de
+  React, config do Vite e ambiente de teste. É copiado para cada extensão.
 - Dados por tarefa em `task.ext[id]`, mesclados pelo repositório (`TaskPatch.ext`).
-- Próximo passo: extensões externas (.zip/URL), executadas em iframe ou Worker
-  com a mesma API, via mensagens.
+- Futuro: isolamento (iframe ou Worker) com a mesma API, via mensagens.

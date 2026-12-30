@@ -26,20 +26,92 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
 
 - [ ] **Nuvem**: Firebase Auth + Firestore (cache offline), com tarefas
       compartilhadas via `memberIds`. Plano em `docs/ARQUITETURA.md`.
-- [ ] **Extensões externas**: instalar por .zip ou URL, rodando isolado
-      (iframe ou Web Worker) com a mesma API v1 e manifesto com permissões.
+- [ ] **Isolamento de extensões externas** (iframe ou Web Worker) e manifesto
+      com permissões. Hoje elas rodam no app, protegidas pela revisão e pelo
+      hash do catálogo.
+- [ ] Fechar o PR antigo `feature/extensao-kanban` deste repositório: o
+      Kanban agora vive em `auctoritas-ext-kanban`.
+- [ ] `feature/extensao-financas` (0.5.0) ainda é uma extensão **interna** e
+      tem conflitos com a 0.4.0 em `api.ts`, `ExtensionHost.ts` e
+      `TasksScreen.tsx`. Decidir se ela vira externa
+      (`auctoritas-ext-financas`) e mover o ponto `homeCard` para a API.
+- [ ] Depois do merge do Kanban, atualizar o `ref` dele no catálogo para o
+      commit da `main` do `auctoritas-ext-kanban`.
 - [ ] Backup: exportar e importar um .zip com tarefas e configurações.
 - [ ] Recuperar senha (depende da nuvem).
 - [ ] Ícone do app e ícone pequeno das notificações (hoje usa o padrão).
 - [ ] iOS: `@capacitor/ios` + build num runner macOS; atenção às regras da
       App Store sobre código baixado (diretrizes 2.5.2 e 4.7).
-- [ ] Novos pontos de contribuição para extensões: modos de ordenação,
-      filtros e telas próprias.
+- [ ] Novos pontos de contribuição para extensões: modos de ordenação e
+      filtros. Telas próprias já existem desde a 0.4.0.
 - [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
       foi feito). Confirmar que o build do Actions passa após a 0.3.1.
-- [ ] Ao integrar `feature/extensao-kanban`: ela usa a pesquisa antiga (frase
-      inteira) em dois pontos de `TasksScreen.tsx`. Trocar os dois por
-      `matchesTerms`.
+
+---
+
+## 0.4.0 — 2026-12-30 · Extensões externas, catálogo oficial e Kanban fora do app
+
+**Solicitação**
+- O Kanban não deve fazer parte do app: deve ser uma extensão **instalável**,
+  com código num repositório próprio
+  ([auctoritas-ext-kanban](https://github.com/bryanbgk/auctoritas-ext-kanban)).
+- Uma **lista oficial** das extensões aprovadas pelo usuário, dele ou de
+  terceiros, com o endereço do repositório de cada uma
+  ([auctoritas-extensions](https://github.com/bryanbgk/auctoritas-extensions)).
+- A lista é feita **por código**, nada cadastrável pelo app, e fica fora do
+  repositório do app para não gerar build e versão nova a cada mudança.
+
+**Decisões**
+- Mantida a sugestão do usuário (repositório próprio para o catálogo), com um
+  reforço: cada versão aprovada aponta para um **commit fixo** e guarda o
+  **SHA-256** dos arquivos. O app só instala se o hash bater, então a
+  aprovação vale para um código exato, mesmo que o autor mude o repositório
+  depois.
+- O app lê o catálogo em
+  `https://raw.githubusercontent.com/bryanbgk/auctoritas-extensions/main/extensions.json`
+  e baixa os arquivos de `raw.githubusercontent.com/<dono>/<repo>/<commit>/...`.
+- Extensão externa = módulo ES (`dist/extension.js`) + CSS opcional, gerados
+  pelo build da extensão e **commitados** no repositório dela. O app salva o
+  código no aparelho (funciona offline) e carrega com `import()` de uma URL
+  blob na abertura.
+- O React é **compartilhado**: o app expõe `globalThis.__AUCTORITAS__` com
+  React e o runtime JSX, e o SDK troca `react` por shims no build da extensão.
+  Os hooks funcionam e o pacote fica pequeno (~38 KB).
+- **SDK** em `sdk/`, copiado para cada extensão:
+  - `auctoritas.ts` (tipos, **gerado** de `api.ts` por `npm run sdk` e
+    conferido no CI);
+  - shims de React;
+  - `vite.ts` (build sem minificar, para facilitar a revisão);
+  - `testing.ts` (ambiente de teste sem o app).
+- **Modo desenvolvedor**: instalar pela URL de um `manifest.json` (ex.: PC na
+  rede local) e "Recarregar", sem verificação de hash.
+- `CapacitorHttp` ligado no Android, para baixar sem bloqueios de CORS ou
+  conteúdo misto (http na rede local).
+- Sem isolamento nesta versão: a extensão roda no app, como no VS Code. A
+  proteção é a revisão mais o hash do catálogo.
+- Da branch antiga `feature/extensao-kanban` foi aproveitado só o que é do
+  app: o ponto de contribuição **`view`** (telas inteiras, com o seletor
+  "Lista | …" e editor em gaveta nas telas largas), `EditorSectionProps.draft`
+  e o editor com dados iniciais (`createTask(initial)`). O código do Kanban
+  foi para o repositório dele.
+- As telas de extensão usam a pesquisa por várias palavras da 0.3.2
+  (`matchesTerms`).
+
+**Alterações**
+- Novos: `src/extensions/external/catalog.ts`, `ExternalExtensions.ts`,
+  `shared.ts`, `src/ui/ExtensionsManager.tsx` (instaladas, catálogo,
+  desenvolvedor), `sdk/`, `scripts/build-sdk.mjs` e `test/external.test.ts`.
+- `ExtensionHost`: `add`/`remove` em tempo de execução e origem de cada
+  extensão (`builtin`, `catalog`, `dev`).
+- API: `contribute.view`, `ViewProps`, `ViewContribution` e
+  `EditorSectionProps.draft`. `UserSettings.view` guarda a tela escolhida.
+- `main.tsx` expõe os módulos compartilhados e carrega as instaladas.
+- CI: `npm run sdk:check`.
+- Docs: `docs/EXTENSOES.md` reescrito para extensões externas;
+  `docs/ARQUITETURA.md`, `README.md` e `CLAUDE.md` atualizados.
+- Testado de ponta a ponta no navegador: instalação pelo modo desenvolvedor e
+  pelo catálogo (download real do GitHub com conferência do hash), recorrência
+  funcionando e extensão mantida após recarregar.
 
 ---
 

@@ -10,6 +10,11 @@ const config: CapacitorConfig = {
     // Deixa o WebView inspecionável via chrome://inspect nas builds de teste.
     webContentsDebuggingEnabled: true,
   },
+  plugins: {
+    // Requisições HTTP pelo lado nativo: baixar extensões (catálogo e URL de
+    // desenvolvimento na rede local) sem bloqueios de CORS/conteúdo misto.
+    CapacitorHttp: { enabled: true },
+  },
 };
 
 export default config;
