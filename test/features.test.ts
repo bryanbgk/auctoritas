@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, LocalSettingsRepository, normalizeSettings } from '..
 import { MemoryStore } from '../src/data/storage';
 import { migrateTask, sortTasks, ValidationError } from '../src/data/TaskRepository';
 import { notificationId } from '../src/notifications/NotificationScheduler';
-import { describeDue } from '../src/ui/format';
+import { describeDue, matchesTerms, queryTerms } from '../src/ui/format';
 
 const N = DEFAULT_SETTINGS.notifications;
 
@@ -136,5 +136,26 @@ describe('rótulo do prazo', () => {
     expect(describeDue({ dueDate: '2027-01-10', dueTime: '08:00' }, now)?.state).toBe('overdue');
     expect(describeDue({ dueDate: '2027-01-11', dueTime: null }, now)).toEqual({ label: 'Amanhã', state: 'soon' });
     expect(describeDue({ dueDate: null, dueTime: null }, now)).toBeNull();
+  });
+});
+
+describe('pesquisa', () => {
+  const both = task({ title: 'Almoço', tags: ['teste', 'comida'] });
+  const onlyOne = task({ title: 'Rascunho', tags: ['teste'] });
+  const search = (query: string) =>
+    [both, onlyOne].filter((t) => matchesTerms(t, queryTerms(query))).map((t) => t.title);
+
+  it('filtra por mais de uma tag, em qualquer ordem', () => {
+    expect(search('teste comida')).toEqual(['Almoço']);
+    expect(search('  comida   teste ')).toEqual(['Almoço']);
+    expect(search('teste')).toEqual(['Almoço', 'Rascunho']);
+    expect(search('teste viagem')).toEqual([]);
+  });
+  it('combina tag com outros campos, sem diferenciar acentos e maiúsculas', () => {
+    expect(search('ALMOCO comida')).toEqual(['Almoço']);
+  });
+  it('aceita # antes da tag e ignora pesquisa vazia', () => {
+    expect(search('#teste #comida')).toEqual(['Almoço']);
+    expect(search(' # ')).toEqual(['Almoço', 'Rascunho']);
   });
 });

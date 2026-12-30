@@ -37,6 +37,29 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
       filtros e telas próprias.
 - [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
       foi feito). Confirmar que o build do Actions passa após a 0.3.1.
+- [ ] Ao integrar `feature/extensao-kanban`: ela usa a pesquisa antiga (frase
+      inteira) em dois pontos de `TasksScreen.tsx`. Trocar os dois por
+      `matchesTerms`.
+
+---
+
+## 0.3.2 — 2026-12-30 · Pesquisa por mais de uma tag
+
+**Solicitação** ([issue #1](https://github.com/bryanbgk/auctoritas/issues/1)):
+pesquisar "teste comida" não encontrava a tarefa com as tags "teste" e
+"comida".
+
+**Causa**: a pesquisa procurava o texto digitado como uma frase única.
+
+**Decisões**
+- O texto é separado em palavras, e a tarefa precisa conter **todas** elas, em
+  qualquer ordem e em qualquer campo (título, descrição, itens ou tags). Mais
+  palavras restringem o resultado.
+- O `#` antes da palavra é ignorado, porque os cards mostram as tags assim.
+- Os botões de tag continuam selecionando uma por vez e se somam à pesquisa.
+
+**Alterações**: `queryTerms` e `matchesTerms` em `src/ui/format.ts`, usados em
+`src/ui/TasksScreen.tsx`; testes em `test/features.test.ts`.
 
 ---
 

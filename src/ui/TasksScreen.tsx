@@ -8,7 +8,7 @@ import { SORT_LABELS, sortTasks } from '../data/TaskRepository';
 import { useServices } from './App';
 import { TaskCard } from './components/TaskCard';
 import { TaskEditor } from './components/TaskEditor';
-import { normalizeQuery, searchableText } from './format';
+import { matchesTerms, queryTerms } from './format';
 import { SettingsScreen } from './SettingsScreen';
 
 type Filter = 'pending' | 'done';
@@ -61,14 +61,14 @@ export function TasksScreen({ user }: { user: User }) {
     if (activeTag && !allTags.some((t) => lower(t) === lower(activeTag))) setActiveTag(null);
   }, [allTags, activeTag]);
 
-  const q = normalizeQuery(query);
+  const terms = useMemo(() => queryTerms(query), [query]);
   const { pinned, others, pendingCount, doneCount } = useMemo(() => {
     const list = tasks ?? [];
     const inTab = list.filter((t) => (filter === 'done' ? t.done : !t.done));
     const filtered = inTab.filter(
       (t) =>
         (!activeTag || t.tags.some((tag) => lower(tag) === lower(activeTag))) &&
-        (!q || searchableText(t).includes(q)),
+        matchesTerms(t, terms),
     );
     const sorted = sortTasks(filtered, settings.sort);
     const pendingCount = list.filter((t) => !t.done).length;
@@ -78,7 +78,7 @@ export function TasksScreen({ user }: { user: User }) {
       pendingCount,
       doneCount: list.length - pendingCount,
     };
-  }, [tasks, filter, activeTag, q, settings.sort]);
+  }, [tasks, filter, activeTag, terms, settings.sort]);
 
   const selectedTask =
     selection.kind === 'edit' ? (tasks?.find((t) => t.id === selection.id) ?? null) : null;
@@ -123,7 +123,7 @@ export function TasksScreen({ user }: { user: User }) {
     </ul>
   );
 
-  const hasFilters = !!q || !!activeTag;
+  const hasFilters = terms.length > 0 || !!activeTag;
   const nothing = tasks != null && pinned.length === 0 && others.length === 0;
 
   return (

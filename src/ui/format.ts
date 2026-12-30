@@ -81,3 +81,21 @@ export function searchableText(task: Task): string {
 export function normalizeQuery(q: string): string {
   return q.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
+
+/**
+ * Separa a pesquisa em palavras, já normalizadas. O '#' inicial é ignorado,
+ * porque os cards mostram as tags como "#tag".
+ */
+export function queryTerms(query: string): string[] {
+  return normalizeQuery(query)
+    .split(/\s+/)
+    .map((term) => term.replace(/^#+/, ''))
+    .filter(Boolean);
+}
+
+/** A tarefa precisa conter todas as palavras, em qualquer ordem e em qualquer campo. */
+export function matchesTerms(task: Task, terms: string[]): boolean {
+  if (terms.length === 0) return true;
+  const text = searchableText(task);
+  return terms.every((term) => text.includes(term));
+}
