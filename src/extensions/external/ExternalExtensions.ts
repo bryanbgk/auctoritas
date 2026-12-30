@@ -1,3 +1,4 @@
+import { sha256Hex } from '../../core/crypto';
 import type { Unsubscribe } from '../../core/types';
 import { readJson, writeJson, type KeyValueStore } from '../../data/storage';
 import { EXTENSION_API_VERSION, type Extension } from '../api';
@@ -62,10 +63,8 @@ const MAX_CODE = 2_000_000;
 
 export class InstallError extends Error {}
 
-export async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+/** SHA-256 em hexadecimal; funciona também sem crypto.subtle (http pelo IP da rede). */
+export { sha256Hex } from '../../core/crypto';
 
 export class ExternalExtensions {
   private records: InstalledExtension[] = [];

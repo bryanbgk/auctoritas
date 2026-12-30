@@ -109,9 +109,36 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
 - CI: `npm run sdk:check`.
 - Docs: `docs/EXTENSOES.md` reescrito para extensões externas;
   `docs/ARQUITETURA.md`, `README.md` e `CLAUDE.md` atualizados.
+- A conferência do SHA-256 usa `src/core/crypto.ts` (vindo do fix 0.3.3),
+  então instalar do catálogo funciona também abrindo o app pelo IP da rede.
 - Testado de ponta a ponta no navegador: instalação pelo modo desenvolvedor e
   pelo catálogo (download real do GitHub com conferência do hash), recorrência
   funcionando e extensão mantida após recarregar.
+
+---
+
+## 0.3.3 — 2026-12-30 · Login falhava ao abrir o app pelo IP da rede
+
+**Solicitação**: rodando o app no PC e abrindo por `http://192.168.100.70:5173`,
+"Criar conta" mostrava "Algo deu errado", com
+`TypeError: Cannot read properties of undefined (reading 'importKey')`.
+
+**Causa**: o navegador só oferece `crypto.subtle` (usado no hash da senha) e
+`crypto.randomUUID` (ids das tarefas) em **contexto seguro**: `https` ou
+`localhost`. Pelo IP da rede, em `http`, essas funções não existem. No APK
+isso não acontece, porque o app roda em `https://localhost`.
+
+**Decisões**
+- Novo `src/core/crypto.ts`: usa o WebCrypto quando existe e, se não,
+  SHA-256, HMAC e PBKDF2-SHA256 em JavaScript, com **o mesmo resultado**. Assim
+  as senhas já cadastradas continuam valendo.
+- UUID v4 com `crypto.getRandomValues`, que existe em qualquer contexto.
+- Conferido nos testes contra o `node:crypto`, e no navegador abrindo pelo IP
+  (contexto inseguro): cadastro em cerca de 0,5 s, tarefa criada e login de
+  novo funcionando.
+
+**Alterações**: `src/core/crypto.ts` (novo), `src/core/ids.ts`,
+`src/auth/LocalAuthService.ts`, `test/crypto.test.ts`.
 
 ---
 

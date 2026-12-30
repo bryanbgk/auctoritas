@@ -1,4 +1,5 @@
 import type { AppEventBus } from '../core/events';
+import { pbkdf2Sha256, randomBytes } from '../core/crypto';
 import { newId, nowIso } from '../core/ids';
 import type { Unsubscribe, User } from '../core/types';
 import { readJson, writeJson, type KeyValueStore } from '../data/storage';
@@ -63,7 +64,7 @@ export class LocalAuthService implements AuthService {
     const users = await this.users();
     if (users.some((u) => u.email === email)) throw new AuthError('email-in-use');
 
-    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const salt = randomBytes(16);
     const hash = await derive(input.password, salt, ITERATIONS);
     const stored: StoredUser = {
       id: newId(),
@@ -134,24 +135,8 @@ function toPublic(u: StoredUser): User {
   };
 }
 
-async function derive(
-  password: string,
-  salt: Uint8Array,
-  iterations: number,
-): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits'],
-  );
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations },
-    key,
-    256,
-  );
-  return new Uint8Array(bits);
+function derive(password: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
+  return pbkdf2Sha256(password, salt, iterations);
 }
 
 function equal(a: Uint8Array, b: Uint8Array): boolean {
