@@ -12,7 +12,8 @@ Versão atual (0.3): gerenciador de tarefas com login local e extensões.
 - **Notificações de prazo**: padrão geral nas configurações, e cada tarefa
   pode seguir o padrão, ter antecedência própria ou ficar sem aviso
 - **Ordenação**: prazo e criação (padrão), criação, alteração ou título
-- Pesquisa por título, descrição, itens e tags
+- Pesquisa por título, descrição, itens e tags, com várias palavras ou tags ao
+  mesmo tempo (ex.: `teste comida`)
 - Layout responsivo: cards e editor lado a lado no Fold aberto e em tablets;
   editor em tela cheia no S24, no Fold fechado e em celulares comuns
 - Tema claro/escuro automático; botão "voltar" do Android fecha o editor
