@@ -20,6 +20,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: SDK de extensões em dia
+        run: npm run sdk:check
       - name: Testes
         run: npm test
       - name: Typecheck e build

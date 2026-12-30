@@ -5,7 +5,8 @@ import { OFFSET_OPTIONS, offsetLabel } from '../core/deadline';
 import type { User, UserSettings } from '../core/types';
 import type { PermissionState } from '../notifications/NotificationScheduler';
 import { useServices } from './App';
-import { ExtensionBoundary, useContributions, useExtensionInfo } from './extensions';
+import { ExtensionBoundary, useContributions } from './extensions';
+import { ExtensionsManager } from './ExtensionsManager';
 
 interface Props {
   user: User;
@@ -15,7 +16,6 @@ interface Props {
 
 export function SettingsScreen({ user, settings, onClose }: Props) {
   const { auth, settings: repo, notifications, extensions } = useServices();
-  const extInfo = useExtensionInfo();
   const { settingsSections } = useContributions();
   const [perm, setPerm] = useState<PermissionState>('unsupported');
   const [exact, setExact] = useState<PermissionState>('granted');
@@ -140,26 +140,7 @@ export function SettingsScreen({ user, settings, onClose }: Props) {
 
         <section className="ed-section">
           <h3>Extensões</h3>
-          <div className="settings-card">
-            {extInfo.map(({ extension: { manifest }, enabled, error }) => (
-              <label key={manifest.id} className="switch-row">
-                <span>
-                  <strong>
-                    {manifest.name} <small className="muted">v{manifest.version}</small>
-                  </strong>
-                  <small className="muted">{manifest.description}</small>
-                  {error && <small className="error">{error}</small>}
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={enabled}
-                  aria-label={`Ligar ${manifest.name}`}
-                  onChange={(e) => extensions.setEnabled(manifest.id, e.target.checked)}
-                />
-              </label>
-            ))}
-          </div>
+          <ExtensionsManager />
           {settingsSections.map(({ extensionId, item }) => {
             const ctx = extensions.contextFor(extensionId);
             return ctx ? (

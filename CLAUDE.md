@@ -25,6 +25,15 @@ Se não for possível abrir o PR pela ferramenta disponível, envie a branch e
 passe ao usuário o link de comparação:
 `https://github.com/bryanbgk/auctoritas/compare/main...<branch>`.
 
+## Repositórios do projeto
+
+- `auctoritas` (este): o app, o SDK (`sdk/`) e as extensões internas de exemplo.
+- `auctoritas-ext-<nome>`: uma extensão externa por repositório (ex.:
+  `auctoritas-ext-kanban`). **Funções novas que podem ser opcionais devem ser
+  extensões externas**, não código do app.
+- `auctoritas-extensions`: o catálogo oficial (`extensions.json`) que o app lê.
+  Mudar a lista não exige build do app.
+
 ## Antes de começar
 
 1. Leia `docs/HISTORICO.md`: tem o que já foi pedido, as decisões e as pendências.
@@ -36,7 +45,8 @@ passe ao usuário o link de comparação:
 - **Adicione uma entrada no topo de `docs/HISTORICO.md`**, com solicitação,
   decisões, alterações e pendências, e atualize "Pendências e próximos passos".
 - Se mudou a API de extensões (`src/extensions/api.ts`) ou os pontos de
-  contribuição, **atualize `docs/EXTENSOES.md`** no mesmo commit.
+  contribuição, **atualize `docs/EXTENSOES.md`** e rode **`npm run sdk`**
+  (regenera `sdk/auctoritas.ts`) no mesmo commit. O CI confere.
 - Se mudou funções visíveis, atualize a lista no `README.md`.
 - Suba a versão em `package.json`: minor para funções novas, patch para correções.
 

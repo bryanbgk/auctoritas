@@ -1,7 +1,7 @@
 {
   "name": "auctoritas",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -10,7 +10,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "android:sync": "npm run build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "sdk": "node scripts/build-sdk.mjs",
+    "sdk:check": "node scripts/build-sdk.mjs --check"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

@@ -2,19 +2,20 @@ import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { ArrowUpDown, ListChecks, Plus, Search, Settings, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { SortMode, Task, TaskKind, User, UserSettings } from '../core/types';
+import type { NewTaskInput, SortMode, Task, TaskKind, User, UserSettings } from '../core/types';
 import { DEFAULT_SETTINGS } from '../data/SettingsRepository';
 import { SORT_LABELS, sortTasks } from '../data/TaskRepository';
 import { useServices } from './App';
 import { TaskCard } from './components/TaskCard';
 import { TaskEditor } from './components/TaskEditor';
+import { ExtensionBoundary, useContributions } from './extensions';
 import { matchesTerms, queryTerms } from './format';
 import { SettingsScreen } from './SettingsScreen';
 
 type Filter = 'pending' | 'done';
 type Selection =
   | { kind: 'none' }
-  | { kind: 'new'; taskKind: TaskKind }
+  | { kind: 'new'; taskKind: TaskKind; initial?: Partial<NewTaskInput> }
   | { kind: 'edit'; id: string }
   | { kind: 'settings' };
 
@@ -29,6 +30,12 @@ export function TasksScreen({ user }: { user: User }) {
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
+  const { views } = useContributions();
+  const activeView =
+    settings.view === 'list'
+      ? null
+      : (views.find((v) => `${v.extensionId}:${v.item.id}` === settings.view) ?? null);
+  const setView = (view: string) => settingsRepo.save(user.id, { ...settings, view });
 
   useEffect(() => repo.subscribe(user.id, setTasks), [repo, user.id]);
   useEffect(() => {
@@ -62,7 +69,7 @@ export function TasksScreen({ user }: { user: User }) {
   }, [allTags, activeTag]);
 
   const terms = useMemo(() => queryTerms(query), [query]);
-  const { pinned, others, pendingCount, doneCount } = useMemo(() => {
+  const { pinned, others, pendingCount, doneCount, viewTasks } = useMemo(() => {
     const list = tasks ?? [];
     const inTab = list.filter((t) => (filter === 'done' ? t.done : !t.done));
     const filtered = inTab.filter(
@@ -72,11 +79,21 @@ export function TasksScreen({ user }: { user: User }) {
     );
     const sorted = sortTasks(filtered, settings.sort);
     const pendingCount = list.filter((t) => !t.done).length;
+    // Telas de extensão recebem pendentes e concluídas, com os mesmos filtros.
+    const viewTasks = sortTasks(
+      list.filter(
+        (t) =>
+          (!activeTag || t.tags.some((tag) => lower(tag) === lower(activeTag))) &&
+          matchesTerms(t, terms),
+      ),
+      settings.sort,
+    );
     return {
       pinned: sorted.filter((t) => t.pinned),
       others: sorted.filter((t) => !t.pinned),
       pendingCount,
       doneCount: list.length - pendingCount,
+      viewTasks,
     };
   }, [tasks, filter, activeTag, terms, settings.sort]);
 
@@ -123,11 +140,34 @@ export function TasksScreen({ user }: { user: User }) {
     </ul>
   );
 
+  const switcher = views.length > 0 && (
+          <div className="segmented view-switch" role="radiogroup" aria-label="Visualização">
+            <button
+              role="radio"
+              aria-checked={!activeView}
+              className={!activeView ? 'active' : ''}
+              onClick={() => setView('list')}
+            >
+              Lista
+            </button>
+            {views.map((v) => {
+              const key = `${v.extensionId}:${v.item.id}`;
+              const on = activeView === v;
+              return (
+                <button key={key} role="radio" aria-checked={on} className={on ? 'active' : ''} onClick={() => setView(key)}>
+                  {v.item.emoji && <span aria-hidden="true">{v.item.emoji}</span>}
+                  {v.item.title}
+                </button>
+              );
+            })}
+          </div>
+        );
+
   const hasFilters = terms.length > 0 || !!activeTag;
   const nothing = tasks != null && pinned.length === 0 && others.length === 0;
 
   return (
-    <div className={`tasks-layout${panelOpen ? ' panel-open' : ''}`}>
+    <div className={`tasks-layout${panelOpen ? ' panel-open' : ''}${activeView ? ' view-wide' : ''}`}>
       <section className="list-pane">
         <header className="topbar">
           <div className="search">
@@ -154,7 +194,12 @@ export function TasksScreen({ user }: { user: User }) {
           </button>
         </header>
 
+        {!activeView && switcher}
+
         <div className="toolbar">
+          {activeView ? (
+            switcher
+          ) : (
           <div className="tabs" role="tablist">
             <button
               role="tab"
@@ -173,6 +218,7 @@ export function TasksScreen({ user }: { user: User }) {
               Concluídas <span className="count">{doneCount}</span>
             </button>
           </div>
+          )}
           <label className="sort" title="Ordenar">
             <ArrowUpDown size={16} aria-hidden="true" />
             <select
@@ -207,7 +253,26 @@ export function TasksScreen({ user }: { user: User }) {
           </div>
         )}
 
-        {nothing ? (
+        {activeView ? (
+          <div className="view-host">
+            <ExtensionBoundary extensionId={activeView.extensionId}>
+              {(() => {
+                const ctx = extensions.contextFor(activeView.extensionId);
+                const View = activeView.item.component;
+                return ctx ? (
+                  <View
+                    ctx={ctx}
+                    tasks={viewTasks}
+                    openTask={(id) => setSelection({ kind: 'edit', id })}
+                    createTask={(initial) =>
+                      setSelection({ kind: 'new', taskKind: initial?.kind ?? 'note', initial })
+                    }
+                  />
+                ) : null;
+              })()}
+            </ExtensionBoundary>
+          </div>
+        ) : nothing ? (
           <div className="empty">
             {hasFilters ? (
               <p className="muted">Nenhuma tarefa encontrada com esse filtro.</p>
@@ -256,6 +321,7 @@ export function TasksScreen({ user }: { user: User }) {
             key={selectedTask?.id ?? `new-${selection.kind === 'new' ? selection.taskKind : ''}`}
             task={selectedTask}
             newKind={selection.kind === 'new' ? selection.taskKind : 'note'}
+            initial={selection.kind === 'new' ? selection.initial : undefined}
             userId={user.id}
             settings={settings}
             allTags={allTags}

@@ -139,6 +139,8 @@ export interface NotificationSettings {
 export interface UserSettings {
   notifications: NotificationSettings;
   sort: SortMode;
+  /** Visualização da tela principal: 'list' ou '<extensão>:<view>'. */
+  view: string;
 }
 
 export interface User {

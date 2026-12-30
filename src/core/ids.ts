@@ -1,6 +1,8 @@
+import { randomUUID } from './crypto';
+
 /** Id único gerado no aparelho (funciona offline e não colide entre aparelhos). */
 export function newId(): string {
-  return crypto.randomUUID();
+  return randomUUID();
 }
 
 export function nowIso(): string {
