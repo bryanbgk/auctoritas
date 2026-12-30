@@ -15,8 +15,8 @@ nuvem (Firebase) vem depois, sem mudar esta API.
 
 **Extensões** adicionam funções sem mexer no núcleo: elas reagem a eventos,
 guardam dados próprios em cada tarefa e colocam elementos na interface por
-**pontos de contribuição** (selos no card, seções no editor, ações e painéis
-nas configurações). O usuário liga e desliga cada uma em
+**pontos de contribuição** (selos no card, seções no editor, ações, painéis
+nas configurações e cards na tela principal). O usuário liga e desliga cada uma em
 **Configurações → Extensões**.
 
 > **Estado atual (v1):** as extensões são **internas**, ou seja, compiladas
@@ -204,6 +204,32 @@ function Painel({ ctx }: SettingsSectionProps) {
 ctx.contribute.settingsSection({ id: 'painel', title: 'Minha extensão', component: Painel });
 ```
 
+### 5.5 `homeCard({ id, title, order?, component, panel? })`: card na tela principal
+
+Aparece entre a pesquisa e as abas Pendentes/Concluídas, na ordem de `order`
+(padrão 100, menor vem primeiro). O app desenha a caixa e o título; o componente
+recebe `{ ctx, openPanel, panelOpen }` e desenha o conteúdo.
+
+```tsx
+function Resumo({ ctx }: HomeCardProps) {
+  const [n, setN] = useState(0);
+  useEffect(() => { ctx.storage.get('n', 0).then(setN); }, [ctx]);
+  return <p>Total: {n}</p>;
+}
+ctx.contribute.homeCard({ id: 'resumo', title: 'Minha extensão', component: Resumo });
+```
+
+- O card fica acima das tarefas: mostre pouco por padrão e expanda só quando o
+  usuário pedir.
+- `panel: { title, component }` (opcional): detalhes que `openPanel()` abre no
+  lugar do editor de tarefas, ao lado da lista em telas largas e em tela cheia
+  nas estreitas. O app desenha o título e o botão de voltar; o componente recebe
+  `{ ctx }`. `panelOpen` diz se ele está aberto.
+- Card e painel podem estar visíveis juntos. Para os dois mostrarem os mesmos
+  dados, crie um objeto compartilhado no `activate` e leia com
+  `useSyncExternalStore` (ver `Livro` em `financas.tsx`).
+- Um erro de renderização mostra uma mensagem só no seu card.
+
 ---
 
 ## 6. Interface: classes CSS disponíveis
@@ -273,7 +299,7 @@ it('funciona', async () => {
   const t = await tasks.create('u1', { title: 'Teste!' });
   expect(host.badgesFor(t).map((b) => b.label)).toEqual(['Urgente']);
   const ctx = host.contextFor('minha-ext')!;           // o mesmo ctx que a extensão recebeu
-  const acoes = host.getContributions().taskActions;    // e editorSections, settingsSections
+  const acoes = host.getContributions().taskActions;    // e editorSections, settingsSections, homeCards
 });
 ```
 
@@ -288,6 +314,7 @@ it('funciona', async () => {
 | `src/extensions/builtin/prioridade.tsx` | `editorSection` + `cardBadge` + dados em `task.ext` |
 | `src/extensions/builtin/adiar.ts` | `taskAction` com `when` + `ctx.tasks.update` |
 | `src/extensions/builtin/estatisticas.tsx` | `events.on` + `ctx.storage` + `settingsSection` |
+| `src/extensions/builtin/financas.tsx` | `homeCard` com `panel` + estado compartilhado + formulário + `ctx.storage` + desligada por padrão |
 
 ---
 

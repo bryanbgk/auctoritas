@@ -137,6 +137,34 @@ export interface SettingsSection {
   component: ComponentType<SettingsSectionProps>;
 }
 
+export interface HomeCardProps {
+  ctx: ExtensionContext;
+  /** Abre o `panel` do card. Sem efeito se o card não tiver um. */
+  openPanel(): void;
+  /** O `panel` deste card está aberto agora? */
+  panelOpen: boolean;
+}
+
+export interface HomeCardPanel {
+  title: string;
+  component: ComponentType<{ ctx: ExtensionContext }>;
+}
+
+export interface HomeCard {
+  /** Único dentro da extensão. */
+  id: string;
+  /** Título no topo do card. */
+  title: string;
+  /** Posição relativa entre cards de extensões (menor primeiro). Padrão 100. */
+  order?: number;
+  component: ComponentType<HomeCardProps>;
+  /**
+   * Detalhes do card, abertos com `openPanel()` no mesmo lugar do editor de
+   * tarefas: ao lado da lista em telas largas, em tela cheia nas estreitas.
+   */
+  panel?: HomeCardPanel;
+}
+
 export interface TaskAction {
   id: string;
   /** Texto do botão. */
@@ -155,6 +183,8 @@ export interface ExtensionContributions {
   editorSection(section: EditorSection): Unsubscribe;
   /** Seção própria dentro de Configurações → Extensões. */
   settingsSection(section: SettingsSection): Unsubscribe;
+  /** Card na tela principal, acima da lista de tarefas. */
+  homeCard(card: HomeCard): Unsubscribe;
   /** Botão de ação no editor de tarefas já salvas (área "Ações"). */
   taskAction(action: TaskAction): Unsubscribe;
 }

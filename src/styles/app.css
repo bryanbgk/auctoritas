@@ -585,6 +585,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .editor-meta { padding-top: 0.5rem; }
 
 /* ---------- Extensões ---------- */
+.home-card { margin-bottom: 0.75rem; padding: 0.7rem 0.9rem; gap: 0.4rem; }
+.home-card > h2 { font-size: 0.8rem; color: var(--muted); }
 .chip.ext-badge.info { color: var(--soon); background: color-mix(in srgb, var(--soon) 12%, transparent); }
 .chip.ext-badge.success { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .chip.ext-badge.warning { color: var(--today); background: color-mix(in srgb, var(--today) 14%, transparent); }
@@ -593,6 +595,46 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .ext-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; text-align: center; }
 .ext-stats > div { display: grid; gap: 0.1rem; background: var(--surface-2); border-radius: 12px; padding: 0.6rem 0.3rem; }
 .ext-stats strong { font-size: 1.4rem; }
+.ext-financas-form { display: grid; gap: 0.7rem; }
+.ext-financas-resumo { display: flex; align-items: center; gap: 0.4rem; }
+.ext-financas-saldo { flex: 1; min-width: 0; display: grid; gap: 0.1rem; justify-items: start; }
+.ext-financas-saldo > strong { font-size: 1.35rem; line-height: 1.2; overflow-wrap: anywhere; }
+.ext-financas-inicial {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0;
+  font-size: 0.8rem;
+  text-align: left;
+}
+.ext-financas-inicial::after { content: ''; position: absolute; inset: -4px -8px -16px; } /* área de toque maior */
+.ext-financas-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.ext-financas-lista li { display: flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0.2rem 0.2rem 0.2rem 0.75rem; background: var(--surface-2); border-radius: 12px; }
+.ext-financas-info { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.ext-financas-lista strong { white-space: nowrap; }
+.ext-financas-lista .positivo { color: var(--ok); }
+.ext-financas-lista .negativo, .ext-financas-saldo .negativo { color: var(--danger); }
+.ext-financas-dialogo {
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.ext-financas-dialogo::backdrop { background: rgb(0 0 0 / 50%); }
+.ext-financas-dialogo > div { display: grid; gap: 0.6rem; padding: 1.1rem; }
+.ext-financas-dialogo p { margin: 0; overflow-wrap: anywhere; }
+.ext-financas-dialogo-acoes { display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.4rem; }
 
 /* ---------- Configurações ---------- */
 .settings-card {

@@ -37,6 +37,54 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
       filtros e telas próprias.
 - [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
       foi feito). Confirmar que o build do Actions passa após a 0.3.1.
+- [ ] Controle financeiro: editar transações.
+
+---
+
+## 0.5.0 — 2026-12-30 · Extensão Controle financeiro
+
+**Solicitação**
+- Extensão para controle financeiro, que o usuário ativa para usar.
+- Definir um valor inicial e depois adicionar ou remover valores, por um
+  formulário com valor, tipo (adicionar ou remover), data opcional e descrição
+  opcional.
+- Ver o valor atual e o histórico de transações.
+- Depois do primeiro teste: mostrar como card na tela principal, com o valor
+  atual e a última transação, abrindo o formulário por um botão; e poder
+  excluir transações.
+- Depois do segundo teste: card menor e sem a última transação, valor inicial
+  editável ao tocar nele (Enter salva) e exclusão confirmada num diálogo.
+- Histórico aberto ao lado da lista, como o editor de uma tarefa, quando a
+  largura da tela permitir.
+
+**Decisões**
+- **Desligada por padrão** (`enabledByDefault: false`). Liga em
+  Configurações → Extensões.
+- Novo ponto de contribuição **`homeCard`**: card na tela principal, acima da
+  lista de tarefas. É uma adição compatível, então a API continua na v1.
+- O card fechado é uma linha com o valor atual, o inicial e os botões. O
+  formulário **expande no lugar**.
+- O histórico abre pelo **`panel`** do `homeCard`, no mesmo lugar do editor: ao
+  lado da lista em telas largas, em tela cheia nas estreitas. O botão "voltar"
+  do Android o fecha.
+- Card e histórico podem estar visíveis juntos, então compartilham o estado na
+  classe `Livro`, que também enfileira as gravações.
+- Mudar o valor inicial mantém as transações e recalcula o valor atual. Esc ou
+  sair do campo cancela.
+- Excluir pede confirmação num `<dialog>` nativo, que já cuida do foco e do Esc.
+- Valores em **centavos inteiros**, para não acumular erro de arredondamento.
+  Moeda fixa: real (R$).
+- O valor atual é calculado a partir do valor inicial e das transações, e pode
+  ficar negativo.
+- O histórico segue a ordem de registro, da mais recente para a mais antiga,
+  porque a data é opcional.
+- Versão 0.5.0 porque a 0.4.0 está reservada para `feature/extensao-kanban`.
+
+**Alterações**: `src/extensions/builtin/financas.tsx`, registro em
+`src/extensions/index.ts`, `homeCard` em `src/extensions/api.ts`,
+`src/extensions/ExtensionHost.ts` e `src/ui/TasksScreen.tsx`, guia em
+`docs/EXTENSOES.md`, estilos `.ext-financas-*` em `src/styles/app.css` e
+testes em `test/financas.test.ts`.
 
 ---
 

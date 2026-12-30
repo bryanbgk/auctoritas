@@ -17,7 +17,9 @@ Versão atual (0.3): gerenciador de tarefas com login local e extensões.
   editor em tela cheia no S24, no Fold fechado e em celulares comuns
 - Tema claro/escuro automático; botão "voltar" do Android fecha o editor
 - **Extensões** (v1, internas): ligue/desligue em Configurações → Extensões.
-  Já vêm Prioridade, Adiar prazo e Estatísticas
+  Já vêm Prioridade, Adiar prazo e Estatísticas, além do **Controle
+  financeiro** (desligado por padrão): card na tela principal com valor atual,
+  entradas, saídas e histórico
 
 ## Documentação
 
