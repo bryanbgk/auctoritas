@@ -63,10 +63,15 @@ testes e só então pode ser integrada à `main`.
   `.github/rulesets/`. Só o dono do repositório pode importá-las.
 - Na `main`, só merge commit: com squash, as duas branches divergiriam a cada
   entrega.
-- O APK continua sendo gerado só na `main`. A versão do app não mudou.
+- Novo check `apk` nos PRs para a `main`: usa o mesmo workflow da publicação, mas
+  só compila, sem chave de assinatura nem Release. Assim, um erro no build
+  Android aparece antes do merge. Não roda em PRs para a `homolog`, para não
+  deixá-los mais lentos.
+- O APK continua sendo publicado só a partir da `main`. O número da versão pode
+  pular, porque as compilações dos PRs também contam. A versão do app não mudou.
 
 **Alterações**: `.github/workflows/ci.yml`, `.github/workflows/origem-pr.yml`,
-`.github/rulesets/`, `CLAUDE.md`, `AGENTS.md` e `README.md`.
+`.github/workflows/android-apk.yml`, `.github/rulesets/`, `CLAUDE.md`, `AGENTS.md` e `README.md`.
 
 ---
 

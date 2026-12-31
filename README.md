@@ -56,7 +56,7 @@ tamanhos do S24 (360×780) e do Fold 5 aberto (~840×700) e fechado (~344×880).
 - Abra um Pull Request para a `homolog`. O CI roda os testes e o build, e o merge
   só acontece com eles verdes e depois de aprovado.
 - Para entregar, abra um Pull Request da `homolog` para a `main`. A `main` só
-  recebe a `homolog`, com os testes verdes.
+  recebe a `homolog`, com os testes verdes e o APK compilando.
 - As regras das duas branches ficam em [.github/rulesets/](.github/rulesets/).
 - Cada alteração registra uma entrada em `docs/HISTORICO.md`.
 

@@ -9,6 +9,7 @@ mudarem.
 | Só entra por Pull Request | sim | sim |
 | Check `test` verde (SDK, testes, typecheck e build) | sim | sim |
 | Check `origem` verde (o PR vem da `homolog`) | não | sim |
+| Check `apk` verde (o app Android compila) | não | sim |
 | Tipo de merge | qualquer | só merge commit |
 | Bloqueia force push e exclusão da branch | sim | sim |
 
@@ -17,7 +18,8 @@ A `main` só aceita merge commit porque squash ou rebase fariam a `homolog` e a
 
 ## Aplicar
 
-Só depois que os workflows `ci.yml` e `origem-pr.yml` estiverem na `homolog`:
+Só depois que os workflows `ci.yml`, `origem-pr.yml` e `android-apk.yml` desta
+versão estiverem na `homolog`:
 antes disso, os PRs ficariam esperando checks que não existem.
 
 - **Pelo site**: Settings → Rules → Rulesets → New ruleset → Import a ruleset, um

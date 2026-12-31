@@ -25,8 +25,8 @@ segue:
 6. Se a `homolog` mudou enquanto o PR estava aberto, atualize a branch (rebase
    ou merge da `homolog`) e resolva conflitos na própria branch.
 7. Quando o usuário pedir uma entrega, abra o PR da `homolog` para a `main`. Ele
-   só pode ser integrado com os testes verdes e com **merge commit** (sem
-   squash). O check `origem` recusa PRs para a `main` vindos de outra branch.
+   só pode ser integrado com os testes verdes, o APK compilando (check `apk`) e
+   com **merge commit** (sem squash). O check `origem` recusa PRs para a `main` vindos de outra branch.
 
 As regras das duas branches ficam em `.github/rulesets/`.
 
