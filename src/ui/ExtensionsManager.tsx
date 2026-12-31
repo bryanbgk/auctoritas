@@ -1,7 +1,7 @@
-import { ExternalLink, RefreshCw, Store, Trash2, Wrench } from 'lucide-react';
+import { CircleArrowUp, ExternalLink, RefreshCw, Store, Trash2, Wrench } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import { EXTENSION_API_VERSION } from '../extensions/api';
-import { fetchCatalog, latestCompatible, type CatalogEntry } from '../extensions/external/catalog';
+import { latestCompatible, type CatalogEntry } from '../extensions/external/catalog';
 import { ExternalExtensions } from '../extensions/external/ExternalExtensions';
 import { useServices } from './App';
 import { useExtensionInfo } from './extensions';
@@ -10,9 +10,11 @@ const SOURCE_LABEL = { builtin: 'interna', catalog: 'catálogo', dev: 'desenvolv
 
 /** Configurações → Extensões: instaladas, catálogo oficial e instalação por URL. */
 export function ExtensionsManager() {
-  const { extensions, externals } = useServices();
+  const { extensions, externals, updates } = useServices();
   const info = useExtensionInfo();
   const ext = useSyncExternalStore(externals.subscribe, externals.getSnapshot);
+
+  const available = useSyncExternalStore(updates.subscribe, updates.getSnapshot);
 
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -37,7 +39,13 @@ export function ExtensionsManager() {
   const loadCatalog = () =>
     run('catalog', async () => {
       setCatalogOpen(true);
-      setCatalog(await fetchCatalog());
+      setCatalog(await updates.refresh());
+    });
+
+  const update = (id: string, name: string) =>
+    run(`install:${id}`, async () => {
+      const version = await updates.update(id);
+      setMessage({ text: `${name} atualizada para a versão ${version}.` });
     });
 
   const failed = Object.entries(ext.errors).filter(([id]) => !info.some((i) => i.extension.manifest.id === id));
@@ -47,6 +55,7 @@ export function ExtensionsManager() {
       <div className="settings-card">
         {info.map(({ extension: { manifest }, enabled, error, source }) => {
           const rec = ext.installed.find((r) => r.id === manifest.id);
+          const newer = available[manifest.id];
           return (
             <div key={manifest.id} className="ext-row">
               <label className="switch-row">
@@ -66,6 +75,22 @@ export function ExtensionsManager() {
                   onChange={(e) => extensions.setEnabled(manifest.id, e.target.checked)}
                 />
               </label>
+              {newer && (
+                <div className="ext-update">
+                  <strong>Versão {newer[0].version} disponível</strong>
+                  {newer.map((v) =>
+                    v.notes ? (
+                      <p key={v.version} className="muted tiny">
+                        {newer.length > 1 && <b>{v.version}: </b>}
+                        {v.notes}
+                      </p>
+                    ) : null,
+                  )}
+                  <button className="btn primary" disabled={!!busy} onClick={() => update(manifest.id, manifest.name)}>
+                    <CircleArrowUp size={16} /> {busy === `install:${manifest.id}` ? 'Atualizando…' : 'Atualizar'}
+                  </button>
+                </div>
+              )}
               {rec && (
                 <div className="ext-row-actions">
                   {rec.source === 'dev' && (
@@ -123,7 +148,7 @@ export function ExtensionsManager() {
           catalog?.map((entry) => {
             const v = latestCompatible(entry, EXTENSION_API_VERSION);
             const rec = ext.installed.find((r) => r.id === entry.id);
-            const update = ExternalExtensions.hasUpdate(rec, v);
+            const outdated = ExternalExtensions.hasUpdate(rec, v);
             const key = `install:${entry.id}`;
             return (
               <div key={entry.id} className="catalog-item">
@@ -136,17 +161,19 @@ export function ExtensionsManager() {
                 </div>
                 {!v ? (
                   <small className="muted">Requer outra versão do app</small>
-                ) : rec && !update && rec.source === 'catalog' ? (
+                ) : rec && !outdated && rec.source === 'catalog' ? (
                   <small className="ok-text">Instalada</small>
                 ) : (
                   <button
                     className="btn primary"
                     disabled={!!busy}
                     onClick={() =>
-                      run(key, () => externals.installFromCatalog(entry, v), `${entry.name} ${update ? 'atualizada' : 'instalada'}.`)
+                      outdated
+                        ? update(entry.id, entry.name)
+                        : run(key, () => externals.installFromCatalog(entry, v), `${entry.name} instalada.`)
                     }
                   >
-                    {busy === key ? 'Instalando…' : update ? `Atualizar` : rec ? 'Instalar do catálogo' : 'Instalar'}
+                    {busy === key ? (outdated ? 'Atualizando…' : 'Instalando…') : outdated ? 'Atualizar' : rec ? 'Instalar do catálogo' : 'Instalar'}
                   </button>
                 )}
               </div>

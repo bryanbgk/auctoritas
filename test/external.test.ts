@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EventBus, type AppEvents } from '../src/core/events';
 import type { User } from '../src/core/types';
 import { LocalTaskRepository } from '../src/data/local/LocalTaskRepository';
 import { MemoryStore } from '../src/data/storage';
 import prioridade from '../src/extensions/builtin/prioridade';
 import {
+  CATALOG_URL,
   compareVersions,
   fileUrl,
   latestCompatible,
@@ -12,6 +13,7 @@ import {
   type CatalogEntry,
 } from '../src/extensions/external/catalog';
 import { ExternalExtensions, sha256Hex, type ModuleEvaluator } from '../src/extensions/external/ExternalExtensions';
+import { CHECK_INTERVAL_MS, ExtensionUpdates } from '../src/extensions/external/ExtensionUpdates';
 import { ExtensionHost } from '../src/extensions/ExtensionHost';
 import { createTestEnv } from '../sdk/testing';
 
@@ -183,6 +185,108 @@ describe('instalação de extensões externas', () => {
     const t = await tasks.create('u1', { title: 'X' });
     expect(host.badgesFor(t).map((b) => b.label)).toEqual(['externa 0.2.0']);
     await expect(ext.installFromUrl('ftp://x/manifest.json')).rejects.toThrow(/http/);
+  });
+});
+
+describe('aviso de atualização', () => {
+  const url = `https://raw.githubusercontent.com/alguem/ext-teste/${REF}/dist/extension.js`;
+  const catalogJson = (...extensions: CatalogEntry[]) => JSON.stringify({ schemaVersion: 1, extensions });
+
+  /** 1.0.0 instalada; o catálogo oferece as versões pedidas. */
+  async function comInstalada() {
+    const files: Record<string, string> = { [url]: extCode('ext-teste', '1.0.0') };
+    const { store, host, ext } = await setup(files);
+    const base = await entryFor('ext-teste', files[url]);
+    await ext.installFromCatalog(base, base.versions[0]);
+
+    const relogio = { agora: 1_000 * CHECK_INTERVAL_MS };
+    const fetcher = vi.fn(fakeFetch(files));
+    const novo = () => new ExtensionUpdates(store, ext, fetcher, () => relogio.agora);
+    const publicar = async (...versoes: [version: string, notes?: unknown, apiVersion?: number][]) => {
+      const nova = extCode('ext-teste', versoes[0][0]);
+      files[url] = nova;
+      const { versions, ...resto } = await entryFor('ext-teste', nova);
+      files[CATALOG_URL] = catalogJson({
+        ...resto,
+        versions: versoes.map(([version, notes, apiVersion = 1]) => ({ ...versions[0], version, apiVersion, notes: notes as string })),
+      });
+    };
+    return { files, host, ext, relogio, fetcher, novo, publicar };
+  }
+
+  it('mostra as versões mais novas e compatíveis, com as notas de todas', async () => {
+    const { novo, publicar } = await comInstalada();
+    await publicar(['1.2.0', 'Edição'], ['1.0.0', 'Primeira'], ['1.1.0', { invalida: true }], ['2.0.0', 'Outra API', 2]);
+    const updates = novo();
+    await updates.checkIfDue();
+    expect(updates.getSnapshot()['ext-teste'].map((v) => [v.version, v.notes])).toEqual([['1.2.0', 'Edição'], ['1.1.0', undefined]]);
+  });
+
+  it('procura uma vez por dia e guarda o resultado ao reabrir o app', async () => {
+    const { novo, publicar, relogio, fetcher } = await comInstalada();
+    await publicar(['1.1.0']);
+    const updates = novo();
+    await Promise.all([updates.checkIfDue(), updates.checkIfDue()]);
+    await updates.checkIfDue();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    const reaberto = novo();
+    await reaberto.checkIfDue();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(Object.keys(reaberto.getSnapshot())).toEqual(['ext-teste']);
+
+    relogio.agora += CHECK_INTERVAL_MS;
+    await reaberto.checkIfDue();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem internet não quebra nem perde o aviso, e tenta de novo depois', async () => {
+    const { files, novo, publicar, relogio } = await comInstalada();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const updates = novo();
+    await updates.checkIfDue(); // catálogo fora do ar
+    expect(updates.getSnapshot()).toEqual({});
+    await publicar(['1.1.0']);
+    await updates.checkIfDue(); // sem esperar um dia
+    expect(Object.keys(updates.getSnapshot())).toEqual(['ext-teste']);
+
+    delete files[CATALOG_URL];
+    relogio.agora += CHECK_INTERVAL_MS;
+    await updates.checkIfDue();
+    expect(Object.keys(updates.getSnapshot())).toEqual(['ext-teste']);
+    aviso.mockRestore();
+  });
+
+  it('não acessa a internet sem extensão do catálogo instalada', async () => {
+    const { store, ext } = await setup();
+    const fetcher = vi.fn(fakeFetch({}));
+    await new ExtensionUpdates(store, ext, fetcher).checkIfDue();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('atualiza e o aviso some', async () => {
+    const { novo, publicar, ext, host } = await comInstalada();
+    await publicar(['1.1.0']);
+    const updates = novo();
+    await updates.checkIfDue();
+    let mudou = 0;
+    updates.subscribe(() => mudou++);
+    expect(await updates.update('ext-teste')).toBe('1.1.0');
+    expect(ext.installed('ext-teste')?.version).toBe('1.1.0');
+    expect(host.has('ext-teste')).toBe(true);
+    expect(updates.getSnapshot()).toEqual({});
+    expect(mudou).toBeGreaterThan(0);
+  });
+
+  it('não instala uma versão retirada do catálogo depois do aviso', async () => {
+    const { novo, publicar, ext } = await comInstalada();
+    await publicar(['1.1.0']);
+    const updates = novo();
+    await updates.checkIfDue();
+    await publicar(['1.0.0']);
+    await expect(updates.update('ext-teste')).rejects.toThrow(/não está mais disponível/);
+    expect(ext.installed('ext-teste')?.version).toBe('1.0.0');
+    expect(updates.getSnapshot()).toEqual({});
   });
 });
 

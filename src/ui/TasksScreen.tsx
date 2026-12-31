@@ -1,7 +1,7 @@
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, ArrowUpDown, ListChecks, Plus, Search, Settings, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { NewTaskInput, SortMode, Task, TaskKind, User, UserSettings } from '../core/types';
 import { DEFAULT_SETTINGS } from '../data/SettingsRepository';
 import { SORT_LABELS, sortTasks } from '../data/TaskRepository';
@@ -26,6 +26,8 @@ export function TasksScreen({ user }: { user: User }) {
   const services = useServices();
   const { tasks: repo, settings: settingsRepo, notifications, extensions } = services;
   const [tasks, setTasks] = useState<Task[] | null>(null);
+  const { updates } = services;
+  const hasUpdates = Object.keys(useSyncExternalStore(updates.subscribe, updates.getSnapshot)).length > 0;
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [filter, setFilter] = useState<Filter>('pending');
   const [query, setQuery] = useState('');
@@ -197,8 +199,8 @@ export function TasksScreen({ user }: { user: User }) {
             )}
           </div>
           <button
-            className="icon-btn"
-            aria-label="Configurações"
+            className={`icon-btn${hasUpdates ? ' has-dot' : ''}`}
+            aria-label={hasUpdates ? 'Configurações, há atualização de extensão' : 'Configurações'}
             onClick={() => setSelection({ kind: 'settings' })}
           >
             <Settings size={22} />

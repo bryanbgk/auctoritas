@@ -48,6 +48,33 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
 
 ---
 
+## 0.6.0 — 2026-12-31 · Aviso de atualização de extensões
+
+**Solicitação**: avisar o usuário quando houver versão nova de uma extensão que
+ele usa. Antes, só dava para saber abrindo o catálogo nas configurações.
+
+**Decisões**
+- O aviso fica no app, não em cada extensão: vale para todas, e o catálogo não
+  aprova extensões que acessam a internet.
+- Só avisa; quem atualiza é o usuário. Uma versão nova pode mudar o que ele vê.
+- O app lê o catálogo no máximo uma vez por dia, ao abrir ou ao voltar do segundo
+  plano, e só se houver extensão instalada por ele. Sem internet, mantém o último
+  resultado e tenta de novo depois.
+- Um ponto no botão de configurações indica que há atualização. Em Extensões,
+  aparecem a versão, as novidades e o botão "Atualizar".
+- As novidades são as `notes` de **todas** as versões que o usuário pulou, para
+  ele não perder um aviso de uma versão intermediária.
+- Ao atualizar, o app lê o catálogo de novo, para não instalar uma versão retirada
+  depois do aviso.
+- Extensões instaladas pela URL de desenvolvimento não recebem o aviso.
+
+**Alterações**: `src/extensions/external/ExtensionUpdates.ts` (novo),
+`catalog.ts`, `src/app/services.ts`, `src/main.tsx`,
+`src/ui/ExtensionsManager.tsx`, `src/ui/TasksScreen.tsx`, `src/styles/app.css`,
+`test/external.test.ts` e documentação.
+
+---
+
 ## Processo — 2026-12-30 · Branch `homolog` antes da `main`
 
 **Solicitação**: a `homolog` passa a reunir todas as funções novas, roda todos os
