@@ -31,10 +31,8 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
       hash do catálogo.
 - [ ] Fechar o PR antigo `feature/extensao-kanban` deste repositório: o
       Kanban agora vive em `auctoritas-ext-kanban`.
-- [ ] `feature/extensao-financas` (0.5.0) ainda é uma extensão **interna** e
-      tem conflitos com a 0.4.0 em `api.ts`, `ExtensionHost.ts` e
-      `TasksScreen.tsx`. Decidir se ela vira externa
-      (`auctoritas-ext-financas`) e mover o ponto `homeCard` para a API.
+- [ ] Fechar o PR #4 (`feature/extensao-financas`): o controle financeiro agora
+      vive em `auctoritas-ext-financial-control`, e o `homeCard` entrou na 0.5.0.
 - [ ] Depois do merge do Kanban, atualizar o `ref` dele no catálogo para o
       commit da `main` do `auctoritas-ext-kanban`.
 - [ ] Backup: exportar e importar um .zip com tarefas e configurações.
@@ -46,6 +44,28 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
       filtros. Telas próprias já existem desde a 0.4.0.
 - [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
       foi feito). Confirmar que o build do Actions passa após a 0.3.1.
+
+---
+
+## 0.5.0 — 2026-12-30 · Cards de extensões na tela principal
+
+**Solicitação**
+- Levar o controle financeiro, feito como extensão interna no PR #4, para um
+  repositório próprio
+  ([auctoritas-ext-financial-control](https://github.com/BrittosMonteiro/auctoritas-ext-financial-control))
+  e listá-lo no catálogo oficial.
+
+**Decisões**
+- Do PR #4 ficou no app só o que é genérico: o ponto de contribuição
+  **`homeCard`** (card na tela principal) com **`panel`** opcional, que abre no
+  lugar do editor. O código das finanças foi para o repositório da extensão.
+- É uma adição compatível: a API continua na v1. Em apps anteriores à 0.5.0, a
+  extensão avisa que é preciso atualizar.
+- O card aparece também quando uma tela de extensão (ex.: Kanban) está ativa.
+
+**Alterações**: `src/extensions/api.ts`, `src/extensions/ExtensionHost.ts`,
+`src/ui/TasksScreen.tsx`, `src/styles/app.css`, `sdk/` (tipos e
+`testing.ts`), `docs/EXTENSOES.md` e testes em `test/extensions.test.ts`.
 
 ---
 

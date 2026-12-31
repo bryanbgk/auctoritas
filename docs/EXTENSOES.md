@@ -16,7 +16,7 @@ fixação no topo e notificação de prazo. Os dados ficam no aparelho; a nuvem
 **Extensões** adicionam funções sem mexer no app: elas reagem a eventos,
 guardam dados próprios em cada tarefa e colocam elementos na interface por
 **pontos de contribuição**: selos no card, seções no editor, ações, painéis nas
-configurações e telas inteiras (como o quadro Kanban).
+configurações, cards na tela principal e telas inteiras (como o quadro Kanban).
 
 ### Três repositórios
 
@@ -321,6 +321,36 @@ ctx.contribute.view({ id: 'tela', title: 'Minha tela', component: MinhaTela });
 - Contêineres com rolagem horizontal precisam de `min-width: 0` (ou
   `grid-template-columns: minmax(0, 1fr)` no pai) para não estourar a tela.
 
+### 5.6 `homeCard({ id, title, order?, component, panel? })`: card na tela principal
+
+Desde o app 0.5.0. Aparece abaixo da pesquisa, na ordem de `order` (padrão 100,
+menor vem primeiro). O app desenha a caixa e o título; o componente recebe
+`{ ctx, openPanel, panelOpen }` e desenha o conteúdo.
+
+```tsx
+function Resumo({ openPanel }: HomeCardProps) {
+  return <button className="btn" onClick={openPanel}>Ver detalhes</button>;
+}
+ctx.contribute.homeCard({
+  id: 'resumo',
+  title: 'Minha extensão',
+  component: Resumo,
+  panel: { title: 'Detalhes', component: Detalhes },
+});
+```
+
+- O card fica acima das tarefas: mostre pouco por padrão e expanda só quando o
+  usuário pedir.
+- `panel` (opcional): `openPanel()` o abre no lugar do editor de tarefas, ao lado
+  da lista em telas largas e em tela cheia nas estreitas. O app desenha o título
+  e o botão de voltar; o componente recebe `{ ctx }`. `panelOpen` diz se ele está
+  aberto.
+- Card e painel podem estar visíveis juntos: use estado compartilhado (abaixo)
+  para os dois mostrarem os mesmos dados.
+- Apps anteriores à 0.5.0 não têm `homeCard`. Se a extensão depende dele, confira
+  no `activate` e lance um erro claro, que aparece em Configurações → Extensões:
+  `if (!ctx.contribute.homeCard) throw new Error('Atualize o Auctoritas para a versão 0.5.0 ou mais nova.')`.
+
 ### Estado compartilhado entre componentes
 
 Os componentes recebem só props. Para compartilhar estado reativo (ex.: a
@@ -337,7 +367,10 @@ escuro e em todas as larguras de tela.
 
 | Classe | Uso |
 |---|---|
-| `btn`, `btn primary`, `btn ghost` | botões (altura mínima de 44px) |
+| `btn`, `btn primary`, `btn ghost`, `btn danger-solid` | botões (altura mínima de 44px) |
+| `icon-btn`, `icon-btn on` | botão redondo só com ícone (use `aria-label`) |
+| `ext-actions` | linha de botões |
+| `due-row` | campos lado a lado, quando couberem |
 | `segmented` + `button.active` | alternador de opções (ver `prioridade.tsx`) |
 | `chip`, `chip tag`, `chip tag active` | pílulas |
 | `field` (label > span + input/select) | campo com rótulo |
@@ -404,7 +437,7 @@ it('marca tarefas urgentes', async () => {
 
   await env.updateTask(t.id, { done: true });     // como o usuário faria (dispara eventos)
   await env.settle();                             // espera filas/promessas da extensão
-  env.contributions.views;                        // e editorSections, settingsSections, taskActions
+  env.contributions.views;                        // e editorSections, settingsSections, homeCards, taskActions
 });
 ```
 
@@ -415,6 +448,7 @@ it('marca tarefas urgentes', async () => {
 | Onde | Mostra |
 |---|---|
 | [auctoritas-ext-kanban](https://github.com/bryanbgk/auctoritas-ext-kanban) | extensão **externa** completa: `view` (quadro), `editorSection` com `draft`, `settingsSection`, `cardBadge`, eventos com fila, store reativo, CSS próprio, criação de tarefas (recorrência), testes e CI |
+| [auctoritas-ext-financial-control](https://github.com/BrittosMonteiro/auctoritas-ext-financial-control) | extensão **externa** com `homeCard` + `panel`, estado compartilhado, formulário e `ctx.storage` |
 | `src/extensions/builtin/prioridade.tsx` (app) | `editorSection` + `cardBadge` + dados em `task.ext` |
 | `src/extensions/builtin/adiar.ts` (app) | `taskAction` com `when` + `ctx.tasks.update` |
 | `src/extensions/builtin/estatisticas.tsx` (app) | `events.on` + `ctx.storage` + `settingsSection` |

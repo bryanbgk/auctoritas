@@ -1,6 +1,6 @@
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { ArrowUpDown, ListChecks, Plus, Search, Settings, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, ListChecks, Plus, Search, Settings, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NewTaskInput, SortMode, Task, TaskKind, User, UserSettings } from '../core/types';
 import { DEFAULT_SETTINGS } from '../data/SettingsRepository';
@@ -17,7 +17,8 @@ type Selection =
   | { kind: 'none' }
   | { kind: 'new'; taskKind: TaskKind; initial?: Partial<NewTaskInput> }
   | { kind: 'edit'; id: string }
-  | { kind: 'settings' };
+  | { kind: 'settings' }
+  | { kind: 'homeCard'; key: string };
 
 const lower = (s: string) => s.toLocaleLowerCase('pt-BR');
 
@@ -30,7 +31,7 @@ export function TasksScreen({ user }: { user: User }) {
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
-  const { views } = useContributions();
+  const { views, homeCards } = useContributions();
   const activeView =
     settings.view === 'list'
       ? null
@@ -99,7 +100,17 @@ export function TasksScreen({ user }: { user: User }) {
 
   const selectedTask =
     selection.kind === 'edit' ? (tasks?.find((t) => t.id === selection.id) ?? null) : null;
-  const panelOpen = selection.kind === 'new' || selection.kind === 'settings' || selectedTask != null;
+  const openCard =
+    selection.kind === 'homeCard'
+      ? homeCards.find((c) => `${c.extensionId}:${c.item.id}` === selection.key)
+      : undefined;
+  const cardPanel = openCard?.item.panel;
+  const cardCtx = openCard ? extensions.contextFor(openCard.extensionId) : null;
+  const panelOpen =
+    selection.kind === 'new' ||
+    selection.kind === 'settings' ||
+    selectedTask != null ||
+    (cardPanel != null && cardCtx != null);
 
   // Botão "voltar" do Android fecha o painel em vez de sair do app.
   const panelOpenRef = useRef(panelOpen);
@@ -193,6 +204,23 @@ export function TasksScreen({ user }: { user: User }) {
             <Settings size={22} />
           </button>
         </header>
+
+        {homeCards.map(({ extensionId, item }) => {
+          const ctx = extensions.contextFor(extensionId);
+          const key = `${extensionId}:${item.id}`;
+          return ctx ? (
+            <section key={key} className="settings-card home-card" aria-label={item.title}>
+              <h2>{item.title}</h2>
+              <ExtensionBoundary extensionId={extensionId}>
+                <item.component
+                  ctx={ctx}
+                  panelOpen={openCard?.item === item}
+                  openPanel={() => item.panel && setSelection({ kind: 'homeCard', key })}
+                />
+              </ExtensionBoundary>
+            </section>
+          ) : null;
+        })}
 
         {!activeView && switcher}
 
@@ -316,6 +344,20 @@ export function TasksScreen({ user }: { user: User }) {
       <section className="panel-pane" aria-hidden={!panelOpen ? true : undefined}>
         {selection.kind === 'settings' ? (
           <SettingsScreen user={user} settings={settings} onClose={close} />
+        ) : openCard && cardPanel && cardCtx ? (
+          <div className="settings">
+            <header className="editor-head">
+              <button className="icon-btn" aria-label="Voltar" onClick={close}>
+                <ArrowLeft size={22} />
+              </button>
+              <h2 className="editor-heading visible">{cardPanel.title}</h2>
+            </header>
+            <div className="editor-body">
+              <ExtensionBoundary key={selection.kind === 'homeCard' ? selection.key : ''} extensionId={openCard.extensionId}>
+                <cardPanel.component ctx={cardCtx} />
+              </ExtensionBoundary>
+            </div>
+          </div>
         ) : panelOpen ? (
           <TaskEditor
             key={selectedTask?.id ?? `new-${selection.kind === 'new' ? selection.taskKind : ''}`}

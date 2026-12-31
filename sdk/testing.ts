@@ -14,6 +14,7 @@ import type {
   EditorSection,
   Extension,
   ExtensionContext,
+  HomeCard,
   NewTaskInput,
   SettingsSection,
   Task,
@@ -28,6 +29,7 @@ export interface Contributions {
   badges: { extensionId: string; fn: (task: Task) => CardBadge | CardBadge[] | null | undefined }[];
   editorSections: { extensionId: string; item: EditorSection }[];
   settingsSections: { extensionId: string; item: SettingsSection }[];
+  homeCards: { extensionId: string; item: HomeCard }[];
   taskActions: { extensionId: string; item: TaskAction }[];
   views: { extensionId: string; item: ViewContribution }[];
 }
@@ -53,7 +55,7 @@ export function createTestEnv(user: User = { id: 'u1', email: 'teste@ex.com', di
   const tasks = new Map<string, Task>();
   const storage = new Map<string, string>();
   const handlers = new Map<string, Set<(p: never) => void>>();
-  const contributions: Contributions = { badges: [], editorSections: [], settingsSections: [], taskActions: [], views: [] };
+  const contributions: Contributions = { badges: [], editorSections: [], settingsSections: [], homeCards: [], taskActions: [], views: [] };
   const clone = <T,>(v: T): T => structuredClone(v);
   const now = () => new Date().toISOString();
 
@@ -177,6 +179,7 @@ export function createTestEnv(user: User = { id: 'u1', email: 'teste@ex.com', di
         cardBadge: (fn) => contrib('badges', { extensionId: id, fn }),
         editorSection: (item) => contrib('editorSections', { extensionId: id, item }),
         settingsSection: (item) => contrib('settingsSections', { extensionId: id, item }),
+        homeCard: (item) => contrib('homeCards', { extensionId: id, item }),
         taskAction: (item) => contrib('taskActions', { extensionId: id, item }),
         view: (item) => contrib('views', { extensionId: id, item }),
       },

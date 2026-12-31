@@ -585,6 +585,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-
 .editor-meta { padding-top: 0.5rem; }
 
 /* ---------- Extensões ---------- */
+.home-card { margin-bottom: 0.75rem; padding: 0.7rem 0.9rem; gap: 0.4rem; }
+.home-card > h2 { font-size: 0.8rem; color: var(--muted); }
 .chip.ext-badge.info { color: var(--soon); background: color-mix(in srgb, var(--soon) 12%, transparent); }
 .chip.ext-badge.success { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .chip.ext-badge.warning { color: var(--today); background: color-mix(in srgb, var(--today) 14%, transparent); }
