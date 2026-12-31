@@ -101,6 +101,8 @@ limite no horário configurado (padrão 09:00). Tocar no aviso abre a tarefa.
   - `ExternalExtensions.ts` baixa os arquivos do commit aprovado, confere o
     SHA-256, salva no aparelho e carrega com `import()` de uma URL blob.
     Também instala pela URL de um `manifest.json` (modo desenvolvedor).
+  - `ExtensionUpdates.ts` lê o catálogo no máximo uma vez por dia e avisa quando
+    há versão nova de uma extensão instalada. Quem atualiza é o usuário.
   - `shared.ts` expõe React e o runtime JSX em `globalThis.__AUCTORITAS__`
     para as extensões.
 - **SDK** (`sdk/`): tipos gerados de `api.ts` (`npm run sdk`), shims de
