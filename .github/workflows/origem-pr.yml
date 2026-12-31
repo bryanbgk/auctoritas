@@ -1,0 +1,25 @@
+name: Origem do PR
+
+# A main só recebe a homolog. Correções e funções novas entram primeiro na
+# homolog, por PR, e chegam à main juntas, depois dos testes.
+on:
+  pull_request:
+    branches: [main]
+    # "edited" cobre a troca da branch de destino de um PR já aberto.
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  origem:
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR para a main vem da homolog
+        env:
+          ORIGEM: ${{ github.event.pull_request.head.repo.full_name }}:${{ github.head_ref }}
+          ESPERADA: ${{ github.repository }}:homolog
+        run: |
+          if [ "$ORIGEM" != "$ESPERADA" ]; then
+            echo "::error::A main só recebe PRs da homolog. Mude o destino deste PR para a homolog."
+            exit 1
+          fi

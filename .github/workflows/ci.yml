@@ -1,10 +1,14 @@
 name: CI
 
-# Valida cada Pull Request para a main: testes e build.
+# Valida cada Pull Request para a homolog ou a main, e a própria homolog depois
+# de cada merge: testes e build. O job "test" é exigido para o merge nas duas
+# (ver .github/rulesets/).
 # O APK só é gerado depois do merge (workflow "APK Android").
 on:
   pull_request:
-    branches: [main]
+    branches: [main, homolog]
+  push:
+    branches: [homolog]
 
 concurrency:
   group: ci-${{ github.ref }}

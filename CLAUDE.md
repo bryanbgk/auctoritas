@@ -5,25 +5,34 @@ Idioma do projeto e da interface: **português do Brasil**.
 
 ## Fluxo obrigatório: branch + Pull Request
 
-**Nunca faça commit nem push direto na `main`.** Toda alteração segue:
+`feature/xxxx` ou `fix/xxxx` → **`homolog`** → **`main`**
 
-1. Atualize a `main` local (`git fetch origin && git checkout main && git pull`).
-2. Crie uma branch a partir da `main`, com um nome curto e descritivo, em
+**Nunca faça commit nem push direto na `main` ou na `homolog`.** Toda alteração
+segue:
+
+1. Atualize a `homolog` local
+   (`git fetch origin && git checkout homolog && git pull`).
+2. Crie uma branch a partir da `homolog`, com um nome curto e descritivo, em
    minúsculas e com hífens:
    - `feature/xxxx` para funções novas (ex.: `feature/extensao-kanban`)
    - `fix/xxxx` para correções de erros e bugs (ex.: `fix/build-actions`)
 3. Faça os commits na branch, incluindo a entrada no `docs/HISTORICO.md`.
 4. Envie a branch (`git push -u origin <branch>`) e abra um **Pull Request
-   para a `main`**, com um resumo do que foi pedido, do que mudou e de como
-   testar.
-5. **Só o usuário aprova e faz o merge.** O agente não faz merge na `main`,
-   nem force push nela.
-6. Se a `main` mudou enquanto o PR estava aberto, atualize a branch (rebase
-   ou merge da `main`) e resolva conflitos na própria branch.
+   para a `homolog`** (`gh pr create --base homolog`), com um resumo do que foi
+   pedido, do que mudou e de como testar.
+5. **Só o usuário aprova e faz o merge**, na `homolog` e na `main`. O agente não
+   faz merge nem force push nelas.
+6. Se a `homolog` mudou enquanto o PR estava aberto, atualize a branch (rebase
+   ou merge da `homolog`) e resolva conflitos na própria branch.
+7. Quando o usuário pedir uma entrega, abra o PR da `homolog` para a `main`. Ele
+   só pode ser integrado com os testes verdes e com **merge commit** (sem
+   squash). O check `origem` recusa PRs para a `main` vindos de outra branch.
+
+As regras das duas branches ficam em `.github/rulesets/`.
 
 Se não for possível abrir o PR pela ferramenta disponível, envie a branch e
 passe ao usuário o link de comparação:
-`https://github.com/bryanbgk/auctoritas/compare/main...<branch>`.
+`https://github.com/bryanbgk/auctoritas/compare/homolog...<branch>`.
 
 ## Repositórios do projeto
 
@@ -61,9 +70,9 @@ npx cap sync android
 ```
 
 O APK é gerado pelo GitHub Actions a cada push na `main`, ou seja, depois do
-merge de um PR (`.github/workflows/android-apk.yml`). Em cada PR, o workflow
-`.github/workflows/ci.yml` roda os testes e o build para validar antes da
-aprovação.
+merge da `homolog` (`.github/workflows/android-apk.yml`). O workflow
+`.github/workflows/ci.yml` roda os testes e o build em cada PR para a `homolog`
+ou a `main`, e na `homolog` depois de cada merge.
 
 ## Convenções
 
