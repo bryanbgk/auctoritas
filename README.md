@@ -51,10 +51,13 @@ tamanhos do S24 (360×780) e do Fold 5 aberto (~840×700) e fechado (~344×880).
 
 ## Como contribuir (fluxo de branches)
 
-- Nada vai direto para a `main`. Crie uma branch a partir dela:
-  `feature/xxxx` para funções novas ou `fix/xxxx` para correções.
-- Abra um Pull Request para a `main`. O CI roda os testes e o build, e o merge
-  só acontece depois de aprovado.
+- Crie uma branch a partir da `homolog`: `feature/xxxx` para funções novas ou
+  `fix/xxxx` para correções.
+- Abra um Pull Request para a `homolog`. O CI roda os testes e o build, e o merge
+  só acontece com eles verdes e depois de aprovado.
+- Para entregar, abra um Pull Request da `homolog` para a `main`. A `main` só
+  recebe a `homolog`, com os testes verdes e o APK compilando.
+- As regras das duas branches ficam em [.github/rulesets/](.github/rulesets/).
 - Cada alteração registra uma entrada em `docs/HISTORICO.md`.
 
 ## Gerar o APK sem PC (GitHub Actions)

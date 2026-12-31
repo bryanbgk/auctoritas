@@ -4,8 +4,9 @@ Registro de **solicitações, decisões e alterações** do projeto, para dar
 contexto a futuros chats e agentes. A entrada mais recente fica no topo.
 
 **Regras para agentes:** toda alteração é feita numa branch nova
-(`feature/xxxx` para funções, `fix/xxxx` para correções) e entra na `main` só
-por Pull Request aprovado pelo usuário (detalhes em `CLAUDE.md`). Toda
+(`feature/xxxx` para funções, `fix/xxxx` para correções), entra na `homolog` por
+Pull Request e chega à `main` por um PR da `homolog`, sempre aprovados pelo
+usuário (detalhes em `CLAUDE.md`). Toda
 alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, as decisões e o motivo, o que mudou
 (arquivos principais) e o que ficou pendente. Atualize também a seção
 "Pendências e próximos passos".
@@ -31,8 +32,8 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
       hash do catálogo.
 - [ ] Fechar o PR antigo `feature/extensao-kanban` deste repositório: o
       Kanban agora vive em `auctoritas-ext-kanban`.
-- [ ] Fechar o PR #4 (`feature/extensao-financas`): o controle financeiro agora
-      vive em `auctoritas-ext-financial-control`, e o `homeCard` entrou na 0.5.0.
+- [ ] **Importar as regras das branches** (`.github/rulesets/`): só o dono do
+      repositório consegue. Sem isso, o CI avisa, mas não bloqueia o merge.
 - [ ] Depois do merge do Kanban, atualizar o `ref` dele no catálogo para o
       commit da `main` do `auctoritas-ext-kanban`.
 - [ ] Backup: exportar e importar um .zip com tarefas e configurações.
@@ -44,6 +45,33 @@ alteração ganha uma entrada aqui, no mesmo commit. Registre o que foi pedido, 
       filtros. Telas próprias já existem desde a 0.4.0.
 - [ ] Testar notificações e o workflow do APK num aparelho real (ainda não
       foi feito). Confirmar que o build do Actions passa após a 0.3.1.
+
+---
+
+## Processo — 2026-12-30 · Branch `homolog` antes da `main`
+
+**Solicitação**: a `homolog` passa a reunir todas as funções novas, roda todos os
+testes e só então pode ser integrada à `main`.
+
+**Decisões**
+- Fluxo: `feature/xxxx` ou `fix/xxxx` → `homolog` → `main`, sempre por PR.
+- O CI, que só rodava em PRs para a `main`, roda também em PRs para a `homolog` e
+  na `homolog` depois de cada merge, porque dois PRs verdes separados podem
+  quebrar juntos.
+- Novo check `origem`: recusa PRs para a `main` que não venham da `homolog`.
+- O bloqueio do merge depende das regras do GitHub, versionadas em
+  `.github/rulesets/`. Só o dono do repositório pode importá-las.
+- Na `main`, só merge commit: com squash, as duas branches divergiriam a cada
+  entrega.
+- Novo check `apk` nos PRs para a `main`: usa o mesmo workflow da publicação, mas
+  só compila, sem chave de assinatura nem Release. Assim, um erro no build
+  Android aparece antes do merge. Não roda em PRs para a `homolog`, para não
+  deixá-los mais lentos.
+- O APK continua sendo publicado só a partir da `main`. O número da versão pode
+  pular, porque as compilações dos PRs também contam. A versão do app não mudou.
+
+**Alterações**: `.github/workflows/ci.yml`, `.github/workflows/origem-pr.yml`,
+`.github/workflows/android-apk.yml`, `.github/rulesets/`, `CLAUDE.md`, `AGENTS.md` e `README.md`.
 
 ---
 
