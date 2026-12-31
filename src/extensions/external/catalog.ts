@@ -86,7 +86,7 @@ export function parseCatalog(raw: unknown): CatalogEntry[] {
           PATH_RE.test(v.main) &&
           HASH_RE.test(v.sha256?.main ?? '') &&
           (!v.style || (PATH_RE.test(v.style) && HASH_RE.test(v.sha256?.style ?? ''))),
-      );
+      ).map((v) => ({ ...v, notes: typeof v.notes === 'string' ? v.notes : undefined }));
       if (!versions.length) throw new Error('sem versões válidas');
       out.push({
         id: e.id,
@@ -103,13 +103,21 @@ export function parseCatalog(raw: unknown): CatalogEntry[] {
   return out;
 }
 
+/** Versões compatíveis com a API do app, da mais nova para a mais antiga. */
+function compatibleVersions(entry: CatalogEntry, apiVersion: number): CatalogVersion[] {
+  return entry.versions
+    .filter((v) => v.apiVersion === apiVersion)
+    .sort((a, b) => compareVersions(b.version, a.version));
+}
+
 /** Versão mais nova compatível com a API do app, ou null. */
 export function latestCompatible(entry: CatalogEntry, apiVersion: number): CatalogVersion | null {
-  return (
-    entry.versions
-      .filter((v) => v.apiVersion === apiVersion)
-      .sort((a, b) => compareVersions(b.version, a.version))[0] ?? null
-  );
+  return compatibleVersions(entry, apiVersion)[0] ?? null;
+}
+
+/** Versões compatíveis mais novas que `installed`, da mais nova para a mais antiga. */
+export function newerVersions(entry: CatalogEntry, installed: string, apiVersion: number): CatalogVersion[] {
+  return compatibleVersions(entry, apiVersion).filter((v) => compareVersions(v.version, installed) > 0);
 }
 
 export async function fetchCatalog(fetcher: typeof fetch = fetch, url = CATALOG_URL): Promise<CatalogEntry[]> {

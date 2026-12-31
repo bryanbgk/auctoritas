@@ -153,6 +153,10 @@ toque em **Instalar da URL** e depois em **Recarregar** a cada mudança.
    `node scripts/validate.mjs` e abra o PR. Após o merge, a versão aparece no
    app sem precisar de build novo do app.
 
+Quem já instalou a extensão recebe um aviso em até um dia, a partir do app 0.6.0,
+e decide quando atualizar. O aviso mostra o campo `notes` de cada versão que a
+pessoa pulou: escreva nele, em uma ou duas frases, o que muda para quem usa.
+
 ---
 
 ## 3. Modelo de dados (o que você recebe em `task`)

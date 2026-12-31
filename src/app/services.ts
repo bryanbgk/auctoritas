@@ -7,6 +7,7 @@ import { PreferencesStore } from '../data/storage';
 import type { TaskRepository } from '../data/TaskRepository';
 import { ExtensionHost } from '../extensions/ExtensionHost';
 import { BUILTIN_EXTENSIONS } from '../extensions';
+import { ExtensionUpdates } from '../extensions/external/ExtensionUpdates';
 import { ExternalExtensions } from '../extensions/external/ExternalExtensions';
 import {
   CapacitorNotificationScheduler,
@@ -22,6 +23,8 @@ export interface Services {
   extensions: ExtensionHost;
   /** Extensões externas instaladas (catálogo oficial ou URL de desenvolvimento). */
   externals: ExternalExtensions;
+  /** Versões novas, no catálogo oficial, das extensões instaladas. */
+  updates: ExtensionUpdates;
 }
 
 /**
@@ -35,6 +38,7 @@ export function createServices(): Services {
   const store = new PreferencesStore();
   const tasks = new LocalTaskRepository(store, events);
   const extensions = new ExtensionHost(BUILTIN_EXTENSIONS, { tasks, events, store });
+  const externals = new ExternalExtensions(store, extensions);
   return {
     events,
     auth: new LocalAuthService(store, events),
@@ -42,6 +46,7 @@ export function createServices(): Services {
     settings: new LocalSettingsRepository(store),
     notifications: new CapacitorNotificationScheduler(),
     extensions,
-    externals: new ExternalExtensions(store, extensions),
+    externals,
+    updates: new ExtensionUpdates(store, externals),
   };
 }

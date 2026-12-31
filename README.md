@@ -3,7 +3,7 @@
 Plataforma mobile para tarefas do dia a dia, preparada para receber módulos
 (extensões). Feita com **Capacitor 9 + React 19 + TypeScript + Vite**.
 
-Versão atual (0.5): gerenciador de tarefas com login local e extensões.
+Versão atual (0.6): gerenciador de tarefas com login local e extensões.
 
 - Cadastro e login com e-mail e senha (por enquanto, só no aparelho)
 - Tarefas do tipo **nota** ou **lista** (itens marcáveis, estilo Google Keep)
@@ -22,6 +22,8 @@ Versão atual (0.5): gerenciador de tarefas com login local e extensões.
     [Kanban e recorrência](https://github.com/bryanbgk/auctoritas-ext-kanban).
     O app confere o SHA-256 antes de instalar. A lista fica em
     [auctoritas-extensions](https://github.com/bryanbgk/auctoritas-extensions)
+  - **Aviso de atualização**: um ponto no botão de configurações indica que há
+    versão nova de uma extensão instalada
   - **Desenvolvedor**: instale uma extensão em desenvolvimento pela URL do
     `manifest.json`
   - Exemplos internos: Prioridade, Adiar prazo e Estatísticas

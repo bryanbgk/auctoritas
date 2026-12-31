@@ -8,7 +8,11 @@ import './styles/app.css';
 // Extensões externas usam o React do app: precisa existir antes de carregá-las.
 exposeSharedModules();
 const services = createServices();
-void services.externals.loadAll();
+void services.externals.loadAll().then(() => services.updates.checkIfDue());
+// No celular o app pode ficar dias aberto em segundo plano: procura também ao voltar.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void services.updates.checkIfDue();
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
