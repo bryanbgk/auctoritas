@@ -8,6 +8,7 @@ import {
   type EditorSection,
   type Extension,
   type ExtensionContext,
+  type HomeCard,
   type SettingsSection,
   type TaskAction,
   type ViewContribution,
@@ -22,6 +23,7 @@ export interface ContributionsSnapshot {
   badges: Owned<(task: Task) => CardBadge | CardBadge[] | null | undefined>[];
   editorSections: Owned<EditorSection>[];
   settingsSections: Owned<SettingsSection>[];
+  homeCards: Owned<HomeCard>[];
   taskActions: Owned<TaskAction>[];
   views: Owned<ViewContribution>[];
 }
@@ -41,6 +43,7 @@ const EMPTY: ContributionsSnapshot = {
   badges: [],
   editorSections: [],
   settingsSections: [],
+  homeCards: [],
   taskActions: [],
   views: [],
 };
@@ -263,6 +266,7 @@ export class ExtensionHost {
         cardBadge: (fn) => contrib('badges', fn),
         editorSection: (section) => contrib('editorSections', section),
         settingsSection: (section) => contrib('settingsSections', section),
+        homeCard: (card) => contrib('homeCards', card),
         taskAction: (action) => contrib('taskActions', action),
         view: (view) => contrib('views', view),
       },
@@ -274,6 +278,7 @@ export class ExtensionHost {
     badges: [],
     editorSections: [],
     settingsSections: [],
+    homeCards: [],
     taskActions: [],
     views: [],
   };
@@ -285,6 +290,7 @@ export class ExtensionHost {
       badges: [...this.registry.badges],
       editorSections: [...this.registry.editorSections].sort(byOrder),
       settingsSections: [...this.registry.settingsSections].sort(byOrder),
+      homeCards: [...this.registry.homeCards].sort(byOrder),
       taskActions: [...this.registry.taskActions],
       views: [...this.registry.views],
     };
