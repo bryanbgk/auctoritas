@@ -92,7 +92,7 @@ limite no horário configurado (padrão 09:00). Tocar no aviso abre a tarefa.
 - API pública: `src/extensions/api.ts` (guia completo em `docs/EXTENSOES.md`).
 - `src/extensions/ExtensionHost.ts`: liga e desliga extensões por usuário,
   cria o `ctx` de cada uma, guarda as contribuições (selos, seções do editor,
-  ações, painéis, telas) e isola erros. Aceita extensões adicionadas e
+  ações, painéis, cards na tela principal, telas) e isola erros. Aceita extensões adicionadas e
   removidas em tempo de execução.
 - **Internas**: exemplos em `src/extensions/builtin/`, registrados em
   `src/extensions/index.ts`.

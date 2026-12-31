@@ -127,6 +127,30 @@ describe('ExtensionHost', () => {
     await expect(ctx.tasks.setData(minha.id, 'x'.repeat(30_000))).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it('cards da tela principal: ordena, mantém o painel e remove ao desligar', async () => {
+    const comCard = (id: string, order?: number) =>
+      defineExtension({
+        manifest: { id, name: id, version: '1.0.0', description: '', apiVersion: 1 },
+        activate(ctx) {
+          ctx.contribute.homeCard({
+            id: 'card',
+            title: id,
+            order,
+            component: () => null,
+            panel: { title: `Detalhes de ${id}`, component: () => null },
+          });
+        },
+      });
+    const { host } = setup([comCard('depois'), comCard('antes', 10)]);
+    await host.start(user);
+    expect(host.getContributions().homeCards.map((c) => c.item.panel?.title)).toEqual([
+      'Detalhes de antes',
+      'Detalhes de depois',
+    ]);
+    await host.setEnabled('antes', false);
+    expect(host.getContributions().homeCards.map((c) => c.extensionId)).toEqual(['depois']);
+  });
+
   it('recusa extensão de apiVersion diferente', async () => {
     const futura = { ...prioridade, manifest: { ...prioridade.manifest, id: 'futura', apiVersion: 2 } } as unknown as Extension;
     const { host } = setup([futura]);
